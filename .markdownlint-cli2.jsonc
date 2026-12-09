@@ -11,6 +11,15 @@
 		// version sections; only flag duplicates among siblings.
 		"MD024": { "siblings_only": true }
 	},
+	// The README's centered logo banner is raw HTML (<p>/<img width>),
+	// which markdown has no syntax for, and it must also open the file.
+	"overrides": [
+		{
+			"filter": ["README.md"],
+			"config": { "MD033": false, "MD041": false },
+			"combine": "merge"
+		}
+	],
 	"globs": ["**/*.md"],
 	"ignores": ["**/node_modules/**"]
 }

@@ -1,8 +1,10 @@
-# pi-tbox
+<p align="center">
+  <img src="assets/tbox-dino.svg" alt="pi-tbox logo — a t-rex stuck in a cardboard box" width="180" />
+</p>
 
-![pi-tbox logo — a t-rex stuck in a cardboard box](assets/tbox-dino.svg)
+<h1 align="center">pi-tbox</h1>
 
-One command surface for every tool your Pi extensions install.
+<p align="center">One command surface for every tool your Pi extensions install.</p>
 
 ---
 
