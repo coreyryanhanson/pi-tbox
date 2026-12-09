@@ -14,11 +14,7 @@ import {
 import { handleDefaults } from "../src/defaults.js";
 import { focusUnit } from "../src/focus.js";
 import { setFocusUnit, getFocusUnit } from "../src/status-slot.js";
-import {
-	existsSync,
-	readFileSync,
-	writeFileSync,
-} from "node:fs";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
 
 // ---------------------------------------------------------------------------
 // Fixture: three explicit toolsets, no orphan auto-registration
@@ -149,7 +145,9 @@ describe("/tbox defaults (settings)", () => {
 
 			result = handleDefaults(pi, ctx(), "defaults save --global");
 			expect(result.message).toContain("Saved 1 toolset default");
-			expect(readToolsetDefaults("global")).toEqual({ [KEY.beta]: { enabled: false } });
+			expect(readToolsetDefaults("global")).toEqual({
+				[KEY.beta]: { enabled: false },
+			});
 		});
 
 		it("scope: bare → project, --global → global, --project → usage error, no write", () => {
@@ -167,13 +165,19 @@ describe("/tbox defaults (settings)", () => {
 
 			const globalResult = handleDefaults(pi, ctx(), "defaults save --global");
 			expect(globalResult.level).toBe("info");
-			expect(readToolsetDefaults("global")).toEqual({ [KEY.beta]: { enabled: false } });
+			expect(readToolsetDefaults("global")).toEqual({
+				[KEY.beta]: { enabled: false },
+			});
 
 			const before = {
 				global: readToolsetDefaults("global"),
 				project: readToolsetDefaults("project"),
 			};
-			const projectResult = handleDefaults(pi, ctx(), "defaults save --project");
+			const projectResult = handleDefaults(
+				pi,
+				ctx(),
+				"defaults save --project",
+			);
 			expect(projectResult.level).toBe("error");
 			expect(projectResult.message).toContain("unknown flag --project");
 			expect(projectResult.message).toContain("/tbox defaults --help");
@@ -221,7 +225,9 @@ describe("/tbox defaults (settings)", () => {
 		it("empty state prints the no-pins message", () => {
 			const result = handleDefaults(pi, ctx(), "defaults show");
 			expect(result.level).toBe("info");
-			expect(result.message).toContain("No toolset defaults pinned in settings");
+			expect(result.message).toContain(
+				"No toolset defaults pinned in settings",
+			);
 		});
 
 		it("bare /tbox defaults defaults to show", () => {
@@ -271,13 +277,17 @@ describe("/tbox defaults (settings)", () => {
 				.find((e) => e.spec.id === "beta.tool")!
 				.toolset.disable(pi, ctx().sessionManager);
 			focusUnit(pi, "+gamma.tool");
-			expect(readBranchModeState(ctx().sessionManager.getBranch()).allowlist).toEqual(["gamma.tool"]);
+			expect(
+				readBranchModeState(ctx().sessionManager.getBranch()).allowlist,
+			).toEqual(["gamma.tool"]);
 
 			const result = handleDefaults(pi, ctx(), "defaults restore");
 
 			expect(result.level).toBe("info");
 			expect(result.message).toBe("Restored 3 toolsets to settings defaults.");
-			expect(readBranchModeState(ctx().sessionManager.getBranch()).mode).toBe("exclusion");
+			expect(readBranchModeState(ctx().sessionManager.getBranch()).mode).toBe(
+				"exclusion",
+			);
 			expect(getFocusUnit()).toBeNull();
 
 			// Live state back to effective defaults: alpha on, beta on, gamma off.
@@ -332,7 +342,10 @@ describe("/tbox defaults (settings)", () => {
 		});
 
 		it("--global is rejected on show and restore; accepted on save and clear", () => {
-			for (const args of ["defaults show --global", "defaults restore --global"]) {
+			for (const args of [
+				"defaults show --global",
+				"defaults restore --global",
+			]) {
 				const result = handleDefaults(pi, ctx(), args);
 				expect(result.level).toBe("error");
 				expect(result.message).toContain(
@@ -349,7 +362,9 @@ describe("/tbox defaults (settings)", () => {
 		it("an unknown defaults subcommand is rejected", () => {
 			const result = handleDefaults(pi, ctx(), "defaults frobnicate");
 			expect(result.level).toBe("error");
-			expect(result.message).toContain('unknown defaults subcommand "frobnicate"');
+			expect(result.message).toContain(
+				'unknown defaults subcommand "frobnicate"',
+			);
 		});
 	});
 
@@ -368,7 +383,9 @@ describe("/tbox defaults (settings)", () => {
 			const notify = mock.getLastNotify();
 			expect(notify).toBeDefined();
 			expect(notify!.message).toContain("Restored 3 toolsets");
-			expect(readBranchModeState(ctx().sessionManager.getBranch()).mode).toBe("exclusion");
+			expect(readBranchModeState(ctx().sessionManager.getBranch()).mode).toBe(
+				"exclusion",
+			);
 			expect(getFocusUnit()).toBeNull();
 		});
 
@@ -379,7 +396,9 @@ describe("/tbox defaults (settings)", () => {
 			const notify = mock.getLastNotify();
 			expect(notify).toBeDefined();
 			expect(notify!.message).toContain("Focus released");
-			expect(readBranchModeState(ctx().sessionManager.getBranch()).mode).toBe("exclusion");
+			expect(readBranchModeState(ctx().sessionManager.getBranch()).mode).toBe(
+				"exclusion",
+			);
 			const active = new Set(pi.getActiveTools());
 			expect(active.has("a-tool")).toBe(true);
 			expect(active.has("b-tool")).toBe(false);
@@ -495,6 +514,8 @@ describe("/tbox defaults (disk round-trips)", () => {
 		const result = handleDefaults(pi, ctx(), "defaults clear");
 		expect(result.level).toBe("error");
 		expect(result.message).toContain(projectPath());
-		expect(readFileSync(projectPath(), "utf-8")).toBe(JSON.stringify([1, 2, 3]));
+		expect(readFileSync(projectPath(), "utf-8")).toBe(
+			JSON.stringify([1, 2, 3]),
+		);
 	});
 });

@@ -282,9 +282,7 @@ export function formatGroupedList(
 				}
 				totalActive += activeCount;
 				totalInactive += inactiveCount;
-				lines.push(
-					`  pi-managed (${activeCount} active, +${charCount} chars)`,
-				);
+				lines.push(`  pi-managed (${activeCount} active, +${charCount} chars)`);
 				for (const t of tools) {
 					const status = activeSet.has(t.name) ? "" : " (inactive)";
 					lines.push(`    ${t.name}${status}`);
@@ -671,7 +669,9 @@ export function formatStatus(
 			!isMcpResourceTool(t),
 	);
 	if (builtinTools.length > 0) {
-		const activeCount = builtinTools.filter((t) => activeSet.has(t.name)).length;
+		const activeCount = builtinTools.filter((t) =>
+			activeSet.has(t.name),
+		).length;
 		tableRows.push([
 			"pi.builtin",
 			ENABLED_GLYPH,
@@ -688,7 +688,9 @@ export function formatStatus(
 		isPiManagedTool(t, activeSet, claimed),
 	);
 	if (managedTools.length > 0) {
-		const activeCount = managedTools.filter((t) => activeSet.has(t.name)).length;
+		const activeCount = managedTools.filter((t) =>
+			activeSet.has(t.name),
+		).length;
 		tableRows.push([
 			"pi-managed",
 			ENABLED_GLYPH,

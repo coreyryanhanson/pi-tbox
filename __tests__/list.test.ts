@@ -19,7 +19,6 @@ import {
 	type RegistryEntry,
 } from "pi-tool-masking";
 
-
 // ---------------------------------------------------------------------------
 // Helpers
 // ---------------------------------------------------------------------------
@@ -304,9 +303,7 @@ describe("formatGroupedList", () => {
 		// extension bucket entirely would also satisfy the assertion below.
 		expect(extension).toBeGreaterThan(0);
 		const output = formatGroupedList(pi);
-		expect(output).toContain(
-			`(core: ${core} | extension: ${extension})`,
-		);
+		expect(output).toContain(`(core: ${core} | extension: ${extension})`);
 	});
 
 	it("never claims a non-declarable orphan; active one renders under pi-managed", () => {
@@ -650,7 +647,10 @@ describe("formatList", () => {
 	});
 
 	it("errors when --active and --inactive are combined", () => {
-		const { message: output, level } = formatList(pi, "list --active --inactive");
+		const { message: output, level } = formatList(
+			pi,
+			"list --active --inactive",
+		);
 		expect(level).toBe("error");
 		expect(output).toContain("Error");
 		expect(output).toContain("--active");

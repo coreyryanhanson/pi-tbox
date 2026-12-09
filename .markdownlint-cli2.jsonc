@@ -1,0 +1,16 @@
+{
+	"config": {
+		"default": true,
+		// Prose wrapping is deliberate (prettier hard-wraps at 80 cols);
+		// line length belongs to prettier, so leave this off.
+		"MD013": false,
+		// Prettier's useTabs:true re-indents embedded JSON fences with hard
+		// tabs; formatting belongs to prettier, so only flag tabs in prose.
+		"MD010": { "code_blocks": false },
+		// Changelogs legitimately repeat "### Added"/"### Fixed" across
+		// version sections; only flag duplicates among siblings.
+		"MD024": { "siblings_only": true }
+	},
+	"globs": ["**/*.md"],
+	"ignores": ["**/node_modules/**"]
+}

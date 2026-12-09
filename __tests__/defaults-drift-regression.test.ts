@@ -1,14 +1,7 @@
 import { describe, it, expect, beforeEach, afterEach } from "vitest";
-import {
-	MockPI,
-	branchOf,
-	readerOf,
-	useTempAgentDir,
-} from "./mock-pi.js";
+import { MockPI, branchOf, readerOf, useTempAgentDir } from "./mock-pi.js";
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
-import {
-	getRegisteredToolsets,
-} from "pi-tool-masking";
+import { getRegisteredToolsets } from "pi-tool-masking";
 import { handleDefaults } from "../src/defaults.js";
 import { focusUnit, focusOff } from "../src/focus.js";
 import { toggleAll } from "../src/groups.js";

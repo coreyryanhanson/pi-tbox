@@ -22,12 +22,7 @@ import {
 	isTogglableTool,
 	serializeToolDef,
 } from "../src/chars.js";
-import {
-	formatByChars,
-	formatGroupedList,
-	formatStatus,
-} from "../src/list.js";
-
+import { formatByChars, formatGroupedList, formatStatus } from "../src/list.js";
 
 // ---------------------------------------------------------------------------
 // Helpers
@@ -145,9 +140,19 @@ describe("isTogglableTool", () => {
 			origin: "top-level" as const,
 		};
 		for (const exposure of ["codemode", "deferred", "hidden"] as const) {
-			mock.registerTool({ name: `ext-${exposure}`, description: "", exposure, sourceInfo });
+			mock.registerTool({
+				name: `ext-${exposure}`,
+				description: "",
+				exposure,
+				sourceInfo,
+			});
 		}
-		mock.registerTool({ name: "ext-model-only", description: "", exposure: "model-only", sourceInfo });
+		mock.registerTool({
+			name: "ext-model-only",
+			description: "",
+			exposure: "model-only",
+			sourceInfo,
+		});
 		const tools = new Map(mock.getAllTools().map((t) => [t.name, t]));
 		for (const exposure of ["codemode", "deferred", "hidden"] as const) {
 			expect(isTogglableTool(tools.get(`ext-${exposure}`)!)).toBe(false);
@@ -172,9 +177,7 @@ describe("char-count classification with MCP tools", () => {
 			mock.getAllTools().find((t) => t.name === "mcp__srv__tool")!,
 		).length;
 		expect(split.extension).toBe(mcpChars);
-		expect(split.core).toBe(
-			serializeToolDef(mock.getAllTools()[0]!).length,
-		);
+		expect(split.core).toBe(serializeToolDef(mock.getAllTools()[0]!).length);
 	});
 
 	it("books an active non-declarable MCP tool (tool_search-loaded) to core", () => {

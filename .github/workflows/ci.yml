@@ -1,0 +1,28 @@
+# Shared CI caller, distributed by node-repo-tooling sync.
+# The workflow logic lives in node-repo-tooling — edit it there, not here.
+# Repos needing setup beyond npm ci pass shell commands through `with:`
+#
+#   jobs:
+#     ci:
+#       uses: coreyryanhanson/node-repo-tooling/.github/workflows/ci.yml@34ea5b72f5a4acfc22793f6f6b5f668bdffb2666 # yamllint disable-line rule:line-length
+#       with:
+#         lint-setup: ""
+#         test-setup: npx playwright install --with-deps chromium
+
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch: {}
+
+permissions:
+  contents: read
+
+jobs:
+  ci:
+    # v0.1.0 — the ref is a commit, not a branch: a push here runs no unreviewed
+    # workflow in a calling repo. Bump it with a release, then sync the fleet.
+    uses: coreyryanhanson/node-repo-tooling/.github/workflows/ci.yml@34ea5b72f5a4acfc22793f6f6b5f668bdffb2666 # yamllint disable-line rule:line-length

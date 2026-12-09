@@ -214,7 +214,9 @@ describe("drift warning seam (list | chars | status)", () => {
 		// Same for the list arm, whose guard runs at dispatch.
 		await mock.dispatchCommand("list foo");
 		expect(warningRecords(mock)).toHaveLength(0);
-		expect(mock.getLastNotify()!.message).toContain('unexpected argument "foo"');
+		expect(mock.getLastNotify()!.message).toContain(
+			'unexpected argument "foo"',
+		);
 	});
 
 	it("a list flag-conflict rejection carries no drift diagnostics", async () => {
@@ -494,7 +496,9 @@ describe("/tbox sync via dispatch", () => {
 
 	it("rejects trailing arguments", async () => {
 		await mock.dispatchCommand("sync extra");
-		expect(mock.getLastNotify()!.message).toContain('unexpected argument "extra"');
+		expect(mock.getLastNotify()!.message).toContain(
+			'unexpected argument "extra"',
+		);
 	});
 
 	it("rejects unknown flags", async () => {

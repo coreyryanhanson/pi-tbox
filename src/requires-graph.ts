@@ -48,9 +48,7 @@ export function forwardClosure(toolsetIds: Iterable<string>): Set<string> {
 
 	const visit = (id: string, path: string[]): void => {
 		if (path.includes(id)) {
-			throw new CycleError(
-				[...path, id].join(" \u2192 "),
-			);
+			throw new CycleError([...path, id].join(" \u2192 "));
 		}
 		if (result.has(id)) return; // already closed
 
@@ -93,9 +91,7 @@ export function reverseClosure(toolsetIds: Iterable<string>): Set<string> {
 		for (const [depId, entry] of registry) {
 			if (!entry.spec.requires?.includes(id)) continue;
 			if (path.includes(depId)) {
-				throw new CycleError(
-					[...path, depId].join(" \u2192 "),
-				);
+				throw new CycleError([...path, depId].join(" \u2192 "));
 			}
 			if (result.has(depId)) continue;
 			result.add(depId);

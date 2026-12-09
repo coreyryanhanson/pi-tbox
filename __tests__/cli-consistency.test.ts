@@ -9,25 +9,47 @@ import { invocationError } from "../src/list.js";
 
 describe("invocationError (shared guard)", () => {
 	it("returns the help text at info for --help", () => {
-		const err = invocationError(new Set(["help"]), new Set(), ["all"], 2, "all", "HELP");
+		const err = invocationError(
+			new Set(["help"]),
+			new Set(),
+			["all"],
+			2,
+			"all",
+			"HELP",
+		);
 		expect(err).toEqual({ message: "HELP", level: "info" });
 	});
 
 	it("rejects unknown flags at error", () => {
-		const err = invocationError(new Set(["bogus"]), new Set(), ["all"], 2, "all", "HELP");
+		const err = invocationError(
+			new Set(["bogus"]),
+			new Set(),
+			["all"],
+			2,
+			"all",
+			"HELP",
+		);
 		expect(err!.level).toBe("error");
 		expect(err!.message).toContain("unknown flag --bogus");
 	});
 
 	it("rejects trailing words beyond the grammar at error", () => {
-		const err = invocationError(new Set(), new Set(), ["all", "on", "extra"], 2, "all", "HELP");
+		const err = invocationError(
+			new Set(),
+			new Set(),
+			["all", "on", "extra"],
+			2,
+			"all",
+			"HELP",
+		);
 		expect(err!.level).toBe("error");
 		expect(err!.message).toContain('unexpected argument "extra"');
 	});
 
 	it("accepts a well-formed invocation", () => {
-		expect(invocationError(new Set(), new Set(), ["all", "on"], 2, "all", "HELP"))
-			.toBeNull();
+		expect(
+			invocationError(new Set(), new Set(), ["all", "on"], 2, "all", "HELP"),
+		).toBeNull();
 	});
 });
 

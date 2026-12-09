@@ -104,9 +104,9 @@ describe("isDeclarableMcpTool", () => {
 	});
 
 	it("rejects non-MCP tools even with direct exposure", () => {
-		expect(isDeclarableMcpTool(tool({ name: "read", exposure: "direct" }))).toBe(
-			false,
-		);
+		expect(
+			isDeclarableMcpTool(tool({ name: "read", exposure: "direct" })),
+		).toBe(false);
 	});
 });
 

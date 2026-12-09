@@ -11,10 +11,7 @@ import type {
 	SessionEntry,
 	ThemeColor,
 } from "@earendil-works/pi-coding-agent";
-import {
-	defineToolset,
-	getRegisteredToolsets,
-} from "pi-tool-masking";
+import { defineToolset, getRegisteredToolsets } from "pi-tool-masking";
 import type { ToolsetSpec, RegistryEntry } from "pi-tool-masking";
 
 type ToolsetDefaultsMap = ReturnType<
@@ -106,12 +103,22 @@ export function setupCycle(mock: MockPI): void {
 	mock.registerTool({
 		name: "a-tool",
 		description: "A",
-		sourceInfo: { path: "a.ts", source: "a", scope: "user", origin: "top-level" },
+		sourceInfo: {
+			path: "a.ts",
+			source: "a",
+			scope: "user",
+			origin: "top-level",
+		},
 	});
 	mock.registerTool({
 		name: "b-tool",
 		description: "B",
-		sourceInfo: { path: "b.ts", source: "b", scope: "user", origin: "top-level" },
+		sourceInfo: {
+			path: "b.ts",
+			source: "b",
+			scope: "user",
+			origin: "top-level",
+		},
 	});
 	mock.defineFakeToolset({
 		id: "cycle.a",

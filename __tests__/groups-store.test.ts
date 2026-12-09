@@ -161,8 +161,12 @@ describe("groups store — global, cross-directory", () => {
 
 	describe("writeGroup validation", () => {
 		it("rejects reserved keywords", () => {
-			expect(() => writeGroup("focus", { toolsets: [] })).toThrow("reserved word");
-			expect(() => writeGroup("list", { toolsets: [] })).toThrow("reserved word");
+			expect(() => writeGroup("focus", { toolsets: [] })).toThrow(
+				"reserved word",
+			);
+			expect(() => writeGroup("list", { toolsets: [] })).toThrow(
+				"reserved word",
+			);
 			expect(() => writeGroup("on", { toolsets: [] })).toThrow("reserved word");
 			expect(() => writeGroup("remove", { toolsets: [] })).toThrow(
 				"reserved word",
@@ -180,9 +184,15 @@ describe("groups store — global, cross-directory", () => {
 
 		it("allows valid names including toolset ids", () => {
 			const file = join(tmp, "groups.json");
-			expect(() => writeGroup("research", { toolsets: [] }, file)).not.toThrow();
-			expect(() => writeGroup("portal.web", { toolsets: [] }, file)).not.toThrow();
-			expect(() => writeGroup("my-group", { toolsets: [] }, file)).not.toThrow();
+			expect(() =>
+				writeGroup("research", { toolsets: [] }, file),
+			).not.toThrow();
+			expect(() =>
+				writeGroup("portal.web", { toolsets: [] }, file),
+			).not.toThrow();
+			expect(() =>
+				writeGroup("my-group", { toolsets: [] }, file),
+			).not.toThrow();
 		});
 	});
 
@@ -204,9 +214,9 @@ describe("groups store — global, cross-directory", () => {
 			const corrupt = '{"research": {"toolsets": ["portal.web'; // truncated
 			writeFileSync(file, corrupt);
 
-			expect(() => writeGroup("host", { toolsets: ["host.api"] }, file)).toThrow(
-				GroupsFileCorruptError,
-			);
+			expect(() =>
+				writeGroup("host", { toolsets: ["host.api"] }, file),
+			).toThrow(GroupsFileCorruptError);
 			// The original (corrupt) bytes are untouched — no silent wipe.
 			expect(readFileSync(file, "utf-8")).toBe(corrupt);
 		});

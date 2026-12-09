@@ -138,11 +138,23 @@ function baseSlotParts(state: SlotState): {
 		case "pristine":
 			return { glyph: "○", glyphColor: "dim", rest: " tbox" };
 		case "count":
-			return { glyph: "●", glyphColor: "accent", rest: ` tbox ${state.n} masked` };
+			return {
+				glyph: "●",
+				glyphColor: "accent",
+				rest: ` tbox ${state.n} masked`,
+			};
 		case "focus":
-			return { glyph: "●", glyphColor: "success", rest: ` focus:${state.unit} (${state.count})` };
+			return {
+				glyph: "●",
+				glyphColor: "success",
+				rest: ` focus:${state.unit} (${state.count})`,
+			};
 		case "focus-unlabeled":
-			return { glyph: "●", glyphColor: "success", rest: ` focus (${state.count})` };
+			return {
+				glyph: "●",
+				glyphColor: "success",
+				rest: ` focus (${state.count})`,
+			};
 		case "focus-empty":
 			return { glyph: "●", glyphColor: "error", rest: " focus:∅" };
 		default:

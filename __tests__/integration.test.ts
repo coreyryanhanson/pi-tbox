@@ -18,17 +18,9 @@
 import { describe, it, expect, beforeEach, afterEach } from "vitest";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
-import {
-	MockPI,
-	branchOf,
-	readerOf,
-	useTempAgentDir,
-} from "./mock-pi.js";
+import { MockPI, branchOf, readerOf, useTempAgentDir } from "./mock-pi.js";
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
-import {
-	readBranchModeState,
-	getRegisteredToolsets,
-} from "pi-tool-masking";
+import { readBranchModeState, getRegisteredToolsets } from "pi-tool-masking";
 import {
 	autoRegisterBuiltinAndOrphans,
 	actuateNewToolsets,
@@ -316,7 +308,10 @@ describe("integration — multi-extension registry", () => {
 		// toolset, so the allowlist includes it before it exists.
 		writeGroup("fwd-group", { toolsets: ["host.api", "future.tool"] });
 		focusUnit(pi, "fwd-group");
-		expect(readBranchModeState(branchOf(mock)).allowlist).toEqual(["host.api", "future.tool"]);
+		expect(readBranchModeState(branchOf(mock)).allowlist).toEqual([
+			"host.api",
+			"future.tool",
+		]);
 
 		// Register the forward-referenced toolset now (mid-focus install).
 		mock.registerTool({

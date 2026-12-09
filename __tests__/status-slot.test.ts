@@ -145,7 +145,12 @@ describe("status-slot", () => {
 					origin: "top-level",
 				},
 			});
-			mock.setActiveTools(["web-fetch", "web-learn", "browser-navigate", "read"]);
+			mock.setActiveTools([
+				"web-fetch",
+				"web-learn",
+				"browser-navigate",
+				"read",
+			]);
 
 			const state = computeSlotState(pi);
 			expect(state).toEqual({ kind: "focus", unit: "portal.web", count: 3 });
@@ -214,7 +219,8 @@ describe("status-slot", () => {
 		// pristine/count/focus glyph forms are asserted end-to-end via the real
 		// render path in the "render" and "focus management" describes.
 		it("renders focus-empty state", () => {
-			const fg = (color: string, text: string) => `<${color}>${text}</${color}>`;
+			const fg = (color: string, text: string) =>
+				`<${color}>${text}</${color}>`;
 			const text = renderSlotText({ kind: "focus-empty" }, fg);
 			expect(text).toBe("<error>●</error> focus:∅");
 		});

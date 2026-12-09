@@ -147,3 +147,4 @@ vite.config.ts.timestamp-*
 
 # Pi settings
 .pi
+.husky/_

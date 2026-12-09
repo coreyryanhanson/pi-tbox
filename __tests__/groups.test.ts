@@ -179,7 +179,9 @@ describe("actuateGroup", () => {
 	it("on enables every toolset in the group; requires deps come on via cascade", () => {
 		setGroupsOverrideForTests({ webgroup: { toolsets: ["portal.web"] } });
 		// Disable portal.web (and its dependent portal.learn) first.
-		const web = getRegisteredToolsets().find((e) => e.spec.id === "portal.web")!;
+		const web = getRegisteredToolsets().find(
+			(e) => e.spec.id === "portal.web",
+		)!;
 		web.toolset.disable(pi, readerOf(mock));
 
 		const msg = actuateGroup(pi, "webgroup", true, readerOf(mock));
@@ -238,7 +240,9 @@ describe("actuateGroup", () => {
 		setGroupsOverrideForTests({
 			webgroup: { toolsets: ["portal.web", "ghost.tool"] },
 		});
-		const web = getRegisteredToolsets().find((e) => e.spec.id === "portal.web")!;
+		const web = getRegisteredToolsets().find(
+			(e) => e.spec.id === "portal.web",
+		)!;
 		web.toolset.disable(pi, readerOf(mock));
 
 		const msg = actuateGroup(pi, "webgroup", true, readerOf(mock));

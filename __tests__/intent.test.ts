@@ -38,10 +38,7 @@ const KEY = "toolset-state:tbox.mcp@srv";
 /** An inert toolset: its only member is registered hidden-exposure, so it
  *  can never be active — observation is permanently off while intent
  *  resolves through the normal tier chain. */
-function setupInertToolset(
-	mock: MockPI,
-	defaultEnabled: boolean,
-): void {
+function setupInertToolset(mock: MockPI, defaultEnabled: boolean): void {
 	mock.registerTool({
 		name: "mcp__srv__t1",
 		description: "hidden tool",
@@ -71,7 +68,8 @@ function setActiveToolsForMock(mock: MockPI, tools: string[]): void {
 /** Last branch entry data for a persistKey (null when tombstoned/absent). */
 function lastEntryData(mock: MockPI, key: string): { enabled: boolean } | null {
 	const entries = branchOf(mock).filter(
-		(e) => e.type === "custom" && (e as { customType?: string }).customType === key,
+		(e) =>
+			e.type === "custom" && (e as { customType?: string }).customType === key,
 	);
 	const last = entries[entries.length - 1] as
 		| { data?: { enabled?: boolean } }
@@ -159,21 +157,15 @@ describe("intent vs observation (inert toolset)", () => {
 		setupInertToolset(mock, true);
 
 		// Observation is off (hidden member can never be active); intent is on.
-		expect(describeToolset(ID, branchOf(mock))).toContain(
-			"State: enabled",
-		);
+		expect(describeToolset(ID, branchOf(mock))).toContain("State: enabled");
 		actuateToolset(pi, ID, false, readerOf(mock));
-		expect(describeToolset(ID, branchOf(mock))).toContain(
-			"State: disabled",
-		);
+		expect(describeToolset(ID, branchOf(mock))).toContain("State: disabled");
 	});
 
 	it("formatStatus glyph shows persisted intent", () => {
 		setupInertToolset(mock, true);
 
-		expect(formatStatus(pi, branchOf(mock))).toMatch(
-			/tbox\.mcp@srv\s+\u2713/,
-		);
+		expect(formatStatus(pi, branchOf(mock))).toMatch(/tbox\.mcp@srv\s+\u2713/);
 		actuateToolset(pi, ID, false, readerOf(mock));
 		expect(formatStatus(pi, branchOf(mock))).toContain("\u2717");
 	});

@@ -1,10 +1,5 @@
 import { describe, it, expect, beforeEach, afterEach } from "vitest";
-import {
-	MockPI,
-	branchOf,
-	readerOf,
-	useTempAgentDir,
-} from "./mock-pi.js";
+import { MockPI, branchOf, readerOf, useTempAgentDir } from "./mock-pi.js";
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 import {
 	readBranchModeState,
@@ -70,7 +65,6 @@ function setup(pi: ExtensionAPI, mock: MockPI): void {
 	mock.clearEntries();
 	mock.clearUiRecords();
 }
-
 
 describe("/tbox solo", () => {
 	let mock: MockPI;
@@ -210,7 +204,9 @@ describe("/tbox solo", () => {
 	it("errors on unknown input and rejects pi.builtin", () => {
 		setup(pi, mock);
 		expect(soloUnit(pi, "nope", readerOf(mock))).toContain("No group matching");
-		expect(soloUnit(pi, "pi.builtin", readerOf(mock))).toContain("out of tbox's scope");
+		expect(soloUnit(pi, "pi.builtin", readerOf(mock))).toContain(
+			"out of tbox's scope",
+		);
 	});
 
 	it("sets no focus glyph in the status slot", () => {

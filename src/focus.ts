@@ -338,9 +338,7 @@ export function focusRelease(
 	// Corrupt/empty allowlist — refuse up-front (see doc for why this
 	// can't be compensated and sits after the mode guard).
 	if (allowlist.length === 0) {
-		throw new CorruptModeStateError(
-			"allowlist mode entry is corrupt or empty",
-		);
+		throw new CorruptModeStateError("allowlist mode entry is corrupt or empty");
 	}
 
 	// Flip the mode BEFORE the flush — toggleBatch refuses under allowlist

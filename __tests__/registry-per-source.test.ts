@@ -20,9 +20,7 @@ import {
 	orphanToolsetId,
 	stripSourceVersion,
 } from "../src/registry.js";
-import {
-	getRegisteredToolsets,
-} from "pi-tool-masking";
+import { getRegisteredToolsets } from "pi-tool-masking";
 
 // ---------------------------------------------------------------------------
 // Multi-source population
@@ -258,9 +256,7 @@ describe("per-source orphan registration", () => {
 
 		const toolsets = getRegisteredToolsets();
 		// Builtins are not registered as a toolset
-		const builtin = toolsets.find(
-			(e) => e.spec.id === "pi.builtin",
-		);
+		const builtin = toolsets.find((e) => e.spec.id === "pi.builtin");
 		expect(builtin).toBeUndefined();
 
 		const orphanEntry = toolsets.find(
@@ -275,9 +271,7 @@ describe("per-source orphan registration", () => {
 		expect(allNames).not.toContain("custom-x");
 
 		// No catch-all
-		const catchAll = toolsets.find(
-			(e) => e.spec.id === "tbox.orphans",
-		);
+		const catchAll = toolsets.find((e) => e.spec.id === "tbox.orphans");
 		expect(catchAll).toBeUndefined();
 	});
 });
@@ -383,7 +377,11 @@ describe("orphan registration with versioned npm sources", () => {
 	});
 
 	it("merges raw sources that strip to the same id into one toolset", () => {
-		for (const source of ["npm:pi-foo", "npm:pi-foo@1.2.3", "npm:pi-foo@2.0.0"]) {
+		for (const source of [
+			"npm:pi-foo",
+			"npm:pi-foo@1.2.3",
+			"npm:pi-foo@2.0.0",
+		]) {
 			mock.registerTool({
 				name: `tool-from-${source}`,
 				description: "x",

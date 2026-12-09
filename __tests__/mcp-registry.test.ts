@@ -12,11 +12,7 @@
  */
 
 import { describe, it, expect, beforeEach, vi, afterEach } from "vitest";
-import {
-	MockPI,
-	readerOf,
-	useTempAgentDir,
-} from "./mock-pi.js";
+import { MockPI, readerOf, useTempAgentDir } from "./mock-pi.js";
 import type { ToolInfo } from "@earendil-works/pi-coding-agent";
 import { getRegisteredToolsets, type RegistryEntry } from "pi-tool-masking";
 import { asPi, BUILTIN_SOURCE, registerMcpTool } from "./fixtures.js";
@@ -32,7 +28,11 @@ useTempAgentDir();
 // ---------------------------------------------------------------------------
 
 /** Push a raw ToolInfo with no exposure field (pre-0.99 degradation shape). */
-function registerMcpToolNoExposure(mock: MockPI, server: string, name: string): void {
+function registerMcpToolNoExposure(
+	mock: MockPI,
+	server: string,
+	name: string,
+): void {
 	(mock as unknown as { _tools: ToolInfo[] })._tools.push({
 		name,
 		description: `${name} description`,
@@ -45,7 +45,6 @@ function registerMcpToolNoExposure(mock: MockPI, server: string, name: string): 
 function findEntry(id: string): RegistryEntry | undefined {
 	return getRegisteredToolsets().find((e: RegistryEntry) => e.spec.id === id);
 }
-
 
 function pinIntent(mock: MockPI, id: string, enabled: boolean): void {
 	mock.appendEntry(`toolset-state:${id}`, { enabled });
@@ -165,14 +164,20 @@ describe("syncMcpToolsets — membership changes", () => {
 		const mock = new MockPI();
 		registerMcpTool(mock, "siyuan", "mcp__siyuan__t1");
 		pinIntent(mock, "tbox.mcp@siyuan", false);
-		syncMcpToolsets(asPi(mock), mock.createContext().sessionManager.getBranch());
+		syncMcpToolsets(
+			asPi(mock),
+			mock.createContext().sessionManager.getBranch(),
+		);
 
 		// New tool arrives; pi re-activates it on registration (direct tools
 		// are activated regardless of masking's older re-assert read).
 		registerMcpTool(mock, "siyuan", "mcp__siyuan__t2");
 		mock.setActiveTools(["mcp__siyuan__t1", "mcp__siyuan__t2"]);
 
-		syncMcpToolsets(asPi(mock), mock.createContext().sessionManager.getBranch());
+		syncMcpToolsets(
+			asPi(mock),
+			mock.createContext().sessionManager.getBranch(),
+		);
 
 		// t1 and t2 are both members of the intent-off toolset: the reconcile
 		// drops the newcomer (and the stale t1) from the active set this prompt.
@@ -185,7 +190,10 @@ describe("syncMcpToolsets — membership changes", () => {
 		pinIntent(mock, "tbox.mcp@siyuan", true);
 		mock.setActiveTools(["mcp__siyuan__t1"]);
 
-		syncMcpToolsets(asPi(mock), mock.createContext().sessionManager.getBranch());
+		syncMcpToolsets(
+			asPi(mock),
+			mock.createContext().sessionManager.getBranch(),
+		);
 
 		expect(mock.getActiveTools()).toContain("mcp__siyuan__t1");
 	});
@@ -196,7 +204,10 @@ describe("syncMcpToolsets — membership changes", () => {
 		pinIntent(mock, "tbox.mcp@siyuan", false);
 		mock.setActiveTools(["mcp__siyuan__t1"]);
 
-		syncMcpToolsets(asPi(mock), mock.createContext().sessionManager.getBranch());
+		syncMcpToolsets(
+			asPi(mock),
+			mock.createContext().sessionManager.getBranch(),
+		);
 
 		expect(findEntry("tbox.mcp@siyuan")).toBeDefined();
 		expect(mock.getActiveTools()).not.toContain("mcp__siyuan__t1");
@@ -226,18 +237,27 @@ describe("syncMcpToolsets — membership changes", () => {
 		const mock = new MockPI();
 		registerMcpTool(mock, "siyuan", "mcp__siyuan__t1");
 		pinIntent(mock, "tbox.mcp@siyuan", false);
-		syncMcpToolsets(asPi(mock), mock.createContext().sessionManager.getBranch());
+		syncMcpToolsets(
+			asPi(mock),
+			mock.createContext().sessionManager.getBranch(),
+		);
 
 		// Drain to zero.
 		(mock as unknown as { _tools: ToolInfo[] })._tools.length = 0;
 		registerMcpTool(mock, "siyuan", "mcp__siyuan__t1", "hidden");
-		syncMcpToolsets(asPi(mock), mock.createContext().sessionManager.getBranch());
+		syncMcpToolsets(
+			asPi(mock),
+			mock.createContext().sessionManager.getBranch(),
+		);
 
 		// Server reconnects: tools return and pi re-activates them.
 		(mock as unknown as { _tools: ToolInfo[] })._tools.length = 0;
 		registerMcpTool(mock, "siyuan", "mcp__siyuan__t1");
 		mock.setActiveTools(["mcp__siyuan__t1"]);
-		syncMcpToolsets(asPi(mock), mock.createContext().sessionManager.getBranch());
+		syncMcpToolsets(
+			asPi(mock),
+			mock.createContext().sessionManager.getBranch(),
+		);
 
 		expect(mock.getActiveTools()).not.toContain("mcp__siyuan__t1");
 	});
@@ -269,12 +289,18 @@ describe("syncMcpToolsets — idempotency", () => {
 		const mock = new MockPI();
 		registerMcpTool(mock, "siyuan", "mcp__siyuan__t1");
 		pinIntent(mock, "tbox.mcp@siyuan", false);
-		syncMcpToolsets(asPi(mock), mock.createContext().sessionManager.getBranch());
+		syncMcpToolsets(
+			asPi(mock),
+			mock.createContext().sessionManager.getBranch(),
+		);
 		expect(mock.getActiveTools()).toEqual([]); // reconcile applied the off
 
 		const events: unknown[] = [];
 		mock.events.on("toolset:changed", (data: unknown) => events.push(data));
-		syncMcpToolsets(asPi(mock), mock.createContext().sessionManager.getBranch());
+		syncMcpToolsets(
+			asPi(mock),
+			mock.createContext().sessionManager.getBranch(),
+		);
 
 		// Members already undeclared: nothing to reconcile, no emit.
 		expect(events).toEqual([]);
@@ -472,7 +498,10 @@ describe("syncMcpToolsets — /reload path", () => {
 		const first = new MockPI();
 		registerMcpTool(first, "siyuan", "mcp__siyuan__t1");
 		pinIntent(first, "tbox.mcp@siyuan", false);
-		syncMcpToolsets(asPi(first), first.createContext().sessionManager.getBranch());
+		syncMcpToolsets(
+			asPi(first),
+			first.createContext().sessionManager.getBranch(),
+		);
 		expect(findEntry("tbox.mcp@siyuan")).toBeDefined();
 
 		// /reload: fresh pi, same process-global registry; the persisted
@@ -484,7 +513,10 @@ describe("syncMcpToolsets — /reload path", () => {
 		second.setActiveTools(["mcp__siyuan__t1"]);
 		expect(second.handlerCount("before_agent_start")).toBe(0);
 
-		syncMcpToolsets(asPi(second), second.createContext().sessionManager.getBranch());
+		syncMcpToolsets(
+			asPi(second),
+			second.createContext().sessionManager.getBranch(),
+		);
 
 		// defineToolset's ensureRestoreHandler ran on the fresh pi…
 		expect(second.handlerCount("before_agent_start")).toBe(1);
@@ -520,7 +552,10 @@ describe("syncMcpToolsets — /reload path", () => {
 		pinIntent(mock, "tbox.mcp@siyuan", false);
 		mock.setActiveTools(["mcp__siyuan__t1", "web-fetch"]);
 
-		syncMcpToolsets(asPi(mock), mock.createContext().sessionManager.getBranch());
+		syncMcpToolsets(
+			asPi(mock),
+			mock.createContext().sessionManager.getBranch(),
+		);
 
 		expect(mock.getActiveTools()).toEqual(["web-fetch"]);
 	});

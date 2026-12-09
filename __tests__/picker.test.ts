@@ -660,7 +660,9 @@ describe("picker — failed save keeps selection and dirty state", () => {
 			onSave: () => ++attempts > 1, // first save fails, retry succeeds
 		});
 
-		comp.selectedIndex = comp.filteredItems.findIndex((u) => u.id === "host.api");
+		comp.selectedIndex = comp.filteredItems.findIndex(
+			(u) => u.id === "host.api",
+		);
 		comp.handleInput(KEY.enter);
 		comp.handleInput(KEY.save);
 

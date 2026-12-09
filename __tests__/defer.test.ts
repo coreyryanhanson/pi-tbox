@@ -19,10 +19,7 @@
 
 import { describe, it, expect, beforeEach, afterEach } from "vitest";
 import { readFileSync, writeFileSync } from "node:fs";
-import {
-	MockPI,
-	useTempAgentDir,
-} from "./mock-pi.js";
+import { MockPI, useTempAgentDir } from "./mock-pi.js";
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 import { getRegisteredToolsets } from "pi-tool-masking";
 import { orphanToolsetId } from "../src/registry.js";
@@ -144,7 +141,12 @@ function setupToolsets(mock: MockPI, withToolset = true): void {
 	mock.registerTool({
 		name: "new-tool",
 		description: "Newly installed tool",
-		sourceInfo: { path: "new.ts", source: "new-ext", scope: "user", origin: "top-level" },
+		sourceInfo: {
+			path: "new.ts",
+			source: "new-ext",
+			scope: "user",
+			origin: "top-level",
+		},
 	});
 	mock.setActiveTools([]);
 	if (!withToolset) return;
@@ -152,7 +154,12 @@ function setupToolsets(mock: MockPI, withToolset = true): void {
 		name: "web-fetch",
 		description: "Fetch",
 		exposure: "codemode",
-		sourceInfo: { path: "p.ts", source: "p", scope: "user", origin: "top-level" },
+		sourceInfo: {
+			path: "p.ts",
+			source: "p",
+			scope: "user",
+			origin: "top-level",
+		},
 	});
 	mock.defineFakeToolset({
 		id: "portal.web",

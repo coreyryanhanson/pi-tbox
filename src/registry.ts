@@ -23,7 +23,10 @@
  * @module
  */
 
-import type { ExtensionAPI, SessionEntry } from "@earendil-works/pi-coding-agent";
+import type {
+	ExtensionAPI,
+	SessionEntry,
+} from "@earendil-works/pi-coding-agent";
 import {
 	defineToolset,
 	effectiveEnabled,
@@ -241,7 +244,10 @@ export function setsEqual(a: Set<string>, b: Set<string>): boolean {
 
 /** Best-effort attribution: the source path of the extension behind a
  * toolset's first member tool, when the tool is still present. */
-function ownerSourcePath(pi: ExtensionAPI, names: Set<string>): string | undefined {
+function ownerSourcePath(
+	pi: ExtensionAPI,
+	names: Set<string>,
+): string | undefined {
 	const tool = pi.getAllTools().find((t) => names.has(t.name));
 	return tool?.sourceInfo.path;
 }
@@ -336,7 +342,10 @@ function syncOneMcpToolset(
 	// toolset whose members are already undeclared. Nothing to reconcile then.
 	const activeSet = new Set(pi.getActiveTools());
 	const hasActiveMember = [...spec.names].some((n) => activeSet.has(n));
-	if (hasActiveMember && !effectiveEnabled(spec, branch, defaultsSnapshot).enabled) {
+	if (
+		hasActiveMember &&
+		!effectiveEnabled(spec, branch, defaultsSnapshot).enabled
+	) {
 		forceToolsetEnabled(pi, spec, false);
 	}
 }

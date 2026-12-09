@@ -15,12 +15,7 @@
  */
 
 import { describe, it, expect, beforeEach } from "vitest";
-import {
-	MockPI,
-	branchOf,
-	readerOf,
-	useTempAgentDir,
-} from "./mock-pi.js";
+import { MockPI, branchOf, readerOf, useTempAgentDir } from "./mock-pi.js";
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 import {
 	autoRegisterBuiltinAndOrphans,
@@ -29,9 +24,7 @@ import {
 } from "../src/registry.js";
 import { focusUnit } from "../src/focus.js";
 import { computeSlotState } from "../src/status-slot.js";
-import {
-	getRegisteredToolsets,
-} from "pi-tool-masking";
+import { getRegisteredToolsets } from "pi-tool-masking";
 import { setFocusUnit } from "../src/status-slot.js";
 
 // File-wide temp settings dirs — never touches the developer's ~/.pi.

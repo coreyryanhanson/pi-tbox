@@ -177,10 +177,13 @@ export function describeToolset(
 	const registry = getRegisteredToolsets();
 	const entry = registry.find((e) => e.spec.id === id);
 	if (!entry) return `No toolset "${id}".`;
-	const state =
-		effectiveEnabled(entry.spec, branch, readMergedToolsetDefaults()).enabled
-			? "enabled"
-			: "disabled";
+	const state = effectiveEnabled(
+		entry.spec,
+		branch,
+		readMergedToolsetDefaults(),
+	).enabled
+		? "enabled"
+		: "disabled";
 	const toolList = [...entry.spec.names].join(", ");
 	return `Toolset "${id}" — ${entry.spec.names.size} tool${entry.spec.names.size === 1 ? "" : "s"} (${toolList}). State: ${state}.`;
 }

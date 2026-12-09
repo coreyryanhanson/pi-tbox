@@ -36,13 +36,20 @@ import { describe, it, expect, beforeEach, afterEach } from "vitest";
 import { MockPI, setupCycle } from "./mock-pi.js";
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 import { setDefaultResolutionMode } from "pi-tool-masking";
-import { setGroupsOverrideForTests, writeGroup } from "../config/settings-reader.js";
+import {
+	setGroupsOverrideForTests,
+	writeGroup,
+} from "../config/settings-reader.js";
 import { setFocusUnit } from "../src/status-slot.js";
 
-const ALLOWLIST_COPY = "refused — toolset toggles do not operate while allowlist governance is active";
-const CYCLE_COPY = "refused — a requires cycle was detected before any write; nothing changed";
-const RELEASE_CONTRADICTION_COPY = "refused — a requires dependency conflict was detected; nothing changed";
-const RELEASE_CORRUPT_COPY = "refused — the allowlist mode entry is corrupt or empty; use /tbox focus off or /tbox defaults restore to exit focus";
+const ALLOWLIST_COPY =
+	"refused — toolset toggles do not operate while allowlist governance is active";
+const CYCLE_COPY =
+	"refused — a requires cycle was detected before any write; nothing changed";
+const RELEASE_CONTRADICTION_COPY =
+	"refused — a requires dependency conflict was detected; nothing changed";
+const RELEASE_CORRUPT_COPY =
+	"refused — the allowlist mode entry is corrupt or empty; use /tbox focus off or /tbox defaults restore to exit focus";
 
 async function setupDispatch(mock: MockPI, pi: ExtensionAPI): Promise<void> {
 	const mod = await import("../index.js");
@@ -57,12 +64,22 @@ function setupToolsets(mock: MockPI): void {
 	mock.registerTool({
 		name: "web-fetch",
 		description: "Fetch",
-		sourceInfo: { path: "p.ts", source: "p", scope: "user", origin: "top-level" },
+		sourceInfo: {
+			path: "p.ts",
+			source: "p",
+			scope: "user",
+			origin: "top-level",
+		},
 	});
 	mock.registerTool({
 		name: "host-call",
 		description: "Host",
-		sourceInfo: { path: "h.ts", source: "h", scope: "user", origin: "top-level" },
+		sourceInfo: {
+			path: "h.ts",
+			source: "h",
+			scope: "user",
+			origin: "top-level",
+		},
 	});
 	mock.defineFakeToolset({
 		id: "portal.web",
@@ -117,7 +134,9 @@ describe("allowlist refusal at the dispatch seam", () => {
 
 		await mock.dispatchCommand("+portal.web on");
 
-		expect(mock.getLastNotify()!.message).toBe(`/tbox +portal.web ${ALLOWLIST_COPY}`);
+		expect(mock.getLastNotify()!.message).toBe(
+			`/tbox +portal.web ${ALLOWLIST_COPY}`,
+		);
 	});
 
 	it("/tbox <group> on propagates to the seam", async () => {
@@ -127,7 +146,9 @@ describe("allowlist refusal at the dispatch seam", () => {
 
 		await mock.dispatchCommand("webgroup on");
 
-		expect(mock.getLastNotify()!.message).toBe(`/tbox webgroup ${ALLOWLIST_COPY}`);
+		expect(mock.getLastNotify()!.message).toBe(
+			`/tbox webgroup ${ALLOWLIST_COPY}`,
+		);
 	});
 
 	it("/tbox solo propagates to the seam", async () => {
@@ -143,11 +164,10 @@ describe("allowlist refusal at the dispatch seam", () => {
 		// Throw a plain object from inside a flow — no AllowlistModeError
 		// instance exists anywhere in this test's module graph. If the seam
 		// used instanceof, this would rethrow and fail the command.
-		(
-			mock as unknown as { getActiveTools: () => never }
-		).getActiveTools = (() => {
-			throw { name: "AllowlistModeError" };
-		}) as () => never;
+		(mock as unknown as { getActiveTools: () => never }).getActiveTools =
+			(() => {
+				throw { name: "AllowlistModeError" };
+			}) as () => never;
 		writeGroup("webgroup", { toolsets: ["portal.web"] });
 
 		await mock.dispatchCommand("webgroup on");
@@ -158,11 +178,10 @@ describe("allowlist refusal at the dispatch seam", () => {
 	});
 
 	it("a plain Error rethrows raw — the seam renders refusals only", async () => {
-		(
-			mock as unknown as { getActiveTools: () => never }
-		).getActiveTools = (() => {
-			throw new Error("boom");
-		}) as () => never;
+		(mock as unknown as { getActiveTools: () => never }).getActiveTools =
+			(() => {
+				throw new Error("boom");
+			}) as () => never;
 		writeGroup("webgroup", { toolsets: ["portal.web"] });
 
 		// The seam must not swallow a genuine defect into refusal copy.

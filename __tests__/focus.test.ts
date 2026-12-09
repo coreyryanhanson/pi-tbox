@@ -16,11 +16,7 @@ import {
 	readMergedToolsetDefaults,
 	setDefaultResolutionMode,
 } from "pi-tool-masking";
-import {
-	focusUnit,
-	focusOff,
-	focusRelease,
-} from "../src/focus.js";
+import { focusUnit, focusOff, focusRelease } from "../src/focus.js";
 import {
 	autoRegisterBuiltinAndOrphans,
 	actuateNewToolsets,
@@ -229,8 +225,12 @@ describe("/tbox focus", () => {
 			expect(active.has("my-tool")).toBe(false);
 
 			// Allowlist mode is set with the forward-closure-resolved ids
-			expect(readBranchModeState(readerOf(mock).getBranch()).mode).toBe("allowlist");
-			expect(readBranchModeState(readerOf(mock).getBranch()).allowlist).toEqual(["portal.web"]);
+			expect(readBranchModeState(readerOf(mock).getBranch()).mode).toBe(
+				"allowlist",
+			);
+			expect(readBranchModeState(readerOf(mock).getBranch()).allowlist).toEqual(
+				["portal.web"],
+			);
 		});
 
 		it("writes no per-toolset entries during enter — the allowlist array is the authority", () => {
@@ -246,8 +246,12 @@ describe("/tbox focus", () => {
 			).toHaveLength(0);
 
 			// The authority is the mode entry's allowlist array.
-			expect(readBranchModeState(readerOf(mock).getBranch()).mode).toBe("allowlist");
-			expect(readBranchModeState(readerOf(mock).getBranch()).allowlist).toEqual(["portal.web"]);
+			expect(readBranchModeState(readerOf(mock).getBranch()).mode).toBe(
+				"allowlist",
+			);
+			expect(readBranchModeState(readerOf(mock).getBranch()).allowlist).toEqual(
+				["portal.web"],
+			);
 		});
 
 		it("preserves non-toolset tools (not owned by any toolset)", () => {
@@ -278,7 +282,9 @@ describe("/tbox focus", () => {
 			const result = focusUnit(pi, "mylearn");
 
 			expect(result).toContain("group:mylearn");
-			expect(readBranchModeState(readerOf(mock).getBranch()).allowlist).toEqual(["portal.learn", "portal.web"]);
+			expect(readBranchModeState(readerOf(mock).getBranch()).allowlist).toEqual(
+				["portal.learn", "portal.web"],
+			);
 			const active = new Set(pi.getActiveTools());
 
 			// portal.learn + portal.web (requires closure) are active
@@ -384,7 +390,9 @@ describe("/tbox focus", () => {
 			expect(msgOn).toContain("/tbox focus off");
 
 			const msgOff = toggleAll(pi, false, readerOf(mock));
-			expect(msgOff).toContain("Cannot disable all toolsets while in focus mode");
+			expect(msgOff).toContain(
+				"Cannot disable all toolsets while in focus mode",
+			);
 			expect(msgOff).toContain("/tbox focus off");
 		});
 
@@ -417,13 +425,17 @@ describe("/tbox focus", () => {
 
 			// Enter focus
 			focusUnit(pi, "+portal.web");
-			expect(readBranchModeState(readerOf(mock).getBranch()).mode).toBe("allowlist");
+			expect(readBranchModeState(readerOf(mock).getBranch()).mode).toBe(
+				"allowlist",
+			);
 
 			// Exit focus
 			const result = focusOff(pi, branchOf(mock));
 
 			expect(result).toContain("Focus off");
-			expect(readBranchModeState(readerOf(mock).getBranch()).mode).toBe("exclusion");
+			expect(readBranchModeState(readerOf(mock).getBranch()).mode).toBe(
+				"exclusion",
+			);
 			expect(getFocusUnit()).toBeNull();
 
 			// All extension toolsets back to defaultEnabled
@@ -670,7 +682,8 @@ describe("/tbox focus", () => {
 					expect(last).toBeUndefined();
 				} else {
 					expect(last).toBeDefined();
-					const enabled = (last!.data as Record<string, unknown> | null)?.enabled;
+					const enabled = (last!.data as Record<string, unknown> | null)
+						?.enabled;
 					expect(enabled).toBe(false);
 				}
 			}
@@ -684,7 +697,9 @@ describe("/tbox focus", () => {
 			const result = focusRelease(pi, readerOf(mock));
 
 			expect(result).toContain("Focus released");
-			expect(readBranchModeState(readerOf(mock).getBranch()).mode).toBe("exclusion");
+			expect(readBranchModeState(readerOf(mock).getBranch()).mode).toBe(
+				"exclusion",
+			);
 			expect(getFocusUnit()).toBeNull();
 
 			// Live state unchanged from the focus era
@@ -734,12 +749,12 @@ describe("/tbox focus", () => {
 
 			const result = focusRelease(pi, readerOf(mock));
 
-			expect(result).toBe(
-				"Focus is not active. Nothing to release.",
-			);
+			expect(result).toBe("Focus is not active. Nothing to release.");
 			// No per-toolset entries written, mode unchanged, nothing disabled
 			expect(mock.getEntries()).toHaveLength(0);
-			expect(readBranchModeState(readerOf(mock).getBranch()).mode).toBe("exclusion");
+			expect(readBranchModeState(readerOf(mock).getBranch()).mode).toBe(
+				"exclusion",
+			);
 			expect(pi.getActiveTools()).toContain("web-fetch");
 			expect(pi.getActiveTools()).toContain("web-learn");
 		});
@@ -752,7 +767,10 @@ describe("/tbox focus", () => {
 	// appendEntry flush.
 	describe("focus release via the planner — refusals and compensation", () => {
 		function lastEntryFor(key: string) {
-			return mock.getEntries().filter((e) => e.customType === key).at(-1);
+			return mock
+				.getEntries()
+				.filter((e) => e.customType === key)
+				.at(-1);
 		}
 
 		/** Refusal compensation contract: the pre-release allowlist mode
@@ -856,9 +874,9 @@ describe("/tbox focus", () => {
 			setDefaultResolutionMode(pi, "allowlist", ["portal.learn"]);
 			const changed = collectChanged();
 
-			expect(
-				catchName(() => focusRelease(pi, readerOf(mock))),
-			).toBe("ContradictionError");
+			expect(catchName(() => focusRelease(pi, readerOf(mock)))).toBe(
+				"ContradictionError",
+			);
 
 			// Compensated at resolved-state level (the branch is append-only,
 			// so entry-count identity is not the contract).
@@ -905,9 +923,9 @@ describe("/tbox focus", () => {
 			)!;
 			learnEntry.spec.requires = ["late.base"];
 
-			expect(
-				catchName(() => focusRelease(pi, readerOf(mock))),
-			).toBe("ContradictionError");
+			expect(catchName(() => focusRelease(pi, readerOf(mock)))).toBe(
+				"ContradictionError",
+			);
 
 			// tbox-owned focus: the unit is restored too (entry-level, since a
 			// non-null unit is representable through persistFocusUnit).
