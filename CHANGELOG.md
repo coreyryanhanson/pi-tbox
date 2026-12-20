@@ -2,11 +2,52 @@
 
 ## [Unreleased]
 
+### New Features
+
+- **Tab completion across `/tbox`** — typing the command now completes its
+  commands, subcommands, flags, and group or `+<toolset>` names as you type,
+  instead of requiring the whole invocation from memory.
+
+### Breaking Changes
+
+- **Reserved words can no longer be group names.** Group names may not be any
+  `/tbox` command word (`save` and `clear` are newly reserved; `show` is no
+  longer) nor empty, whitespace-only, or starting with `--`. Legacy groups named
+  after commands remain listed but are unroutable — edit the groups file to fix;
+  a reserved word in a subject slot refuses instead of being looked up.
+- **Refusal and help wording changed wholesale.** Scripts or tooling matching
+  exact text or help layout will need updating.
+
+### Added
+
+- **Command completion.** `/tbox` now completes its whole vocabulary — commands,
+  subcommands, flags, and `--help` — and, anywhere a group or `+<toolset>` name
+  is expected (bare `/tbox`, `solo`, `focus`, `group`), completes group names
+  and toolset ids after `+`. An empty argument also offers bare `+`.
+
 ### Changed
 
-- **The published tarball now ships `CHANGELOG.md`.** Consumers installing the
-  package get the changelog on disk next to the source, instead of only on
-  GitHub.
+- **The `/tbox` command surface now runs on
+  [`pi-input`](https://github.com/coreyryanhanson/pi-input)** (new regular
+  runtime dependency), a shared command layer for pi extensions handling
+  tokenization, dispatch, completion, help, and usage. It owns the surface,
+  which is why layout and refusal wording changed:
+  - **Help and completion menus lead with the actuation surface**, followed by
+    `list`, `status`, `solo`, `focus`, `group`, `defaults`, then diagnostics and
+    repair (`chars`, `sync`). Inside `/tbox focus`, the focus rule leads and the
+    exit verbs (`off`, `release`) follow.
+  - **Quoted group names.** A quoted span counts as one token and quotes are
+    stripped, so space-bearing names are creatable and addressable everywhere
+    (`/tbox group "my group" edit`). Hints quote only when tokenization needs
+    it.
+  - **Bare `solo`/`focus`/`group` render generated help**; unknown flags and
+    extra arguments refuse, and `list --active --inactive` refuses as mutually
+    exclusive.
+  - **Malformed input now refuses.** Input consisting only of flags, and bare
+    `/tbox +`, return an error instead of a usage or no-match notice.
+  - **`/tbox defaults show` is gone** — bare `/tbox defaults` is the read;
+    `defaults show` now refuses as unknown input.
+- **The published tarball now ships `CHANGELOG.md`** next to the source.
 
 ## [1.0.0] - 2026-10-08
 

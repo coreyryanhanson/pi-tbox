@@ -10,7 +10,19 @@
 import type {
 	ExtensionAPI,
 	ExtensionContext,
+	SessionEntry,
 } from "@earendil-works/pi-coding-agent";
+import {
+	argumentCompletions,
+	describeCommand,
+	dispatch,
+	renderRoute,
+	usageLine,
+	type CommandPaths,
+	type CompletionSlot,
+	type CompletionSuppliers,
+	type Handlers,
+} from "pi-input/command";
 import {
 	autoRegisterBuiltinAndOrphans,
 	actuateNewToolsets,
@@ -28,21 +40,13 @@ import {
 	restoreFocusUnit,
 	type SlotCtx,
 } from "./src/status-slot.js";
-import {
-	formatBareHelp,
-	formatByChars,
-	formatList,
-	formatStatus,
-	parseArgs,
-	invocationError,
-	KNOWN_LIST_FLAGS,
-	LIST_HELP,
-} from "./src/list.js";
-import { isReserved } from "./src/reserved.js";
+import { formatByChars, formatList, formatStatus } from "./src/list.js";
+import { tboxSpec } from "./src/spec.js";
 import { isDeclarableMcpTool } from "./src/mcp.js";
 import { syncToolsets } from "./src/sync.js";
 import {
 	computeDrift,
+	getRegisteredToolsets,
 	isDeferredChild,
 	readBranchModeState,
 	type DriftFact,
@@ -57,11 +61,18 @@ import {
 	toggleAll,
 } from "./src/groups.js";
 import {
+	readGroups,
 	removeGroup,
 	GroupsFileCorruptError,
 } from "./config/settings-reader.js";
 import { focusUnit, focusOff, focusRelease, soloUnit } from "./src/focus.js";
-import { handleDefaults } from "./src/defaults.js";
+import {
+	defaultsRead,
+	defaultsSave,
+	defaultsClear,
+	defaultsRestore,
+	type DefaultsResult,
+} from "./src/defaults.js";
 
 // ---------------------------------------------------------------------------
 // Drift warning — stats-command seam copy
@@ -83,16 +94,14 @@ function driftWarningMessage(facts: readonly DriftFact[]): string {
 	);
 }
 
-/** Stats commands that diagnose drift at the dispatch seam. Every other
- *  subcommand dispatches without the predicate run. */
-const DRIFT_SEAM_COMMANDS: ReadonlySet<string> = new Set([
+/** Stats commands that diagnose drift at the dispatch seam, keyed by route
+ *  path. The seam runs for run routes on these paths only; help and error
+ *  routes skip it. */
+const DRIFT_SEAM_PATHS: ReadonlySet<CommandPaths<typeof tboxSpec>> = new Set([
 	"list",
 	"chars",
 	"status",
 ]);
-
-// Commands that accept no flags — passed as the guard's known-flag set.
-const NO_FLAGS: ReadonlySet<string> = new Set();
 
 // Post-session_start MCP connect retry: pi fires no extension event when a
 // server's tools land.
@@ -143,6 +152,202 @@ const runToggle = (context: string, flow: () => string): string => {
 };
 
 // ---------------------------------------------------------------------------
+// Handler context + leaf handlers
+// ---------------------------------------------------------------------------
+
+/** The context dispatch feeds every handler: the API, the command context,
+ *  and the branch snapshot read once per command (after the MCP re-scan —
+ *  nothing between the reads appends a SessionEntry, so one read serves the
+ *  describe surfaces too). */
+interface TboxCtx {
+	pi: ExtensionAPI;
+	ctx: ExtensionContext;
+	branch: readonly SessionEntry[];
+}
+
+function notifyDefaults(x: TboxCtx, result: DefaultsResult): void {
+	x.ctx.ui.notify(result.message, result.level);
+}
+
+/** The completions supplier for every free-form subject position: toolset
+ * ids under the `+<toolset>` glyph option, group names everywhere else —
+ * including the contested fallback call, which carries no option identity.
+ * Toolset ids are an in-memory registry read; group names read the store. */
+const subjectSupplier = (partial: string, slot: CompletionSlot): string[] => {
+	const names =
+		slot.option === "toolset"
+			? getRegisteredToolsets().map((entry) => entry.spec.id)
+			: Object.keys(readGroups());
+	return names
+		.filter((name) => name.startsWith(partial))
+		.sort((a, b) => a.localeCompare(b));
+};
+
+/** Suppliers keyed by leaf-rule path — the same keys the `Handlers` record
+ * uses — at the four free-form-bearing paths; the typed annotation makes a
+ * typo'd key a compile error. */
+const subjectSuppliers: CompletionSuppliers<typeof tboxSpec> = {
+	actuate: subjectSupplier,
+	solo: subjectSupplier,
+	"focus/unit": subjectSupplier,
+	"group/subject": subjectSupplier,
+};
+
+/** The leaf handlers, keyed by route path — the dispatch site's total
+ *  lookup. Toggle-refusal rendering stays in `runToggle`. */
+const handlers: Handlers<typeof tboxSpec, TboxCtx> = {
+	list: async (x, input) => {
+		x.ctx.ui.notify(
+			formatList(x.pi, {
+				flat: input.flags.get("flat") === true,
+				active: input.flags.get("active") === true,
+				inactive: input.flags.get("inactive") === true,
+			}),
+			"info",
+		);
+	},
+	status: async (x) => {
+		x.ctx.ui.notify(formatStatus(x.pi, x.branch), "info");
+	},
+	chars: async (x) => {
+		x.ctx.ui.notify(formatByChars(x.pi), "info");
+	},
+	sync: async (x) => {
+		// No checkFocusGuard — sync's desired state is derived from focus
+		// itself (mode-aware effectiveEnabled), the same principle that
+		// exempts focusRelease. Not a toggle flow: no refusal surface, so
+		// no runToggle seam.
+		const result = syncToolsets(x.pi, x.branch);
+		x.ctx.ui.notify(result.message, result.level);
+		// The no-op path writes nothing, so no changed event fires —
+		// repaint here for a stale drift marker to clear, like the stats
+		// seam does.
+		rerenderSlot(x.pi);
+	},
+	solo: async (x, input) => {
+		x.ctx.ui.notify(
+			runToggle("/tbox solo", () =>
+				soloUnit(x.pi, input.args[0]!, x.ctx.sessionManager),
+			),
+			"info",
+		);
+	},
+	"focus/off": async (x) => {
+		x.ctx.ui.notify(focusOff(x.pi, x.branch), "info");
+	},
+	"focus/release": async (x) => {
+		x.ctx.ui.notify(
+			runToggle("/tbox focus release", () =>
+				focusRelease(x.pi, x.ctx.sessionManager),
+			),
+			"info",
+		);
+	},
+	"focus/unit": async (x, input) => {
+		x.ctx.ui.notify(
+			runToggle("/tbox focus", () => focusUnit(x.pi, input.args[0]!)),
+			"info",
+		);
+	},
+	"defaults/bare": async (x) => {
+		notifyDefaults(x, defaultsRead());
+	},
+	"defaults/save": async (x, input) => {
+		notifyDefaults(x, defaultsSave(input.flags, x.branch));
+	},
+	"defaults/clear": async (x, input) => {
+		notifyDefaults(x, defaultsClear(input.flags));
+	},
+	"defaults/restore": async (x) => {
+		notifyDefaults(x, defaultsRestore(x.pi, x.ctx));
+	},
+	"group/list": async (x) => {
+		x.ctx.ui.notify(listGroups(), "info");
+	},
+	"group/subject": async (x, input) => {
+		const name = input.args[0]!;
+		const action = input.args[1];
+		if (action === "edit") {
+			x.ctx.ui.notify(await editGroup(name, x.ctx), "info");
+			return;
+		}
+		if (action === "remove") {
+			try {
+				x.ctx.ui.notify(
+					removeGroup(name)
+						? `Group "${name}" removed.`
+						: `No group named "${name}".`,
+					"info",
+				);
+			} catch (err) {
+				// Corrupt groups file: refuse loudly instead of
+				// silently overwriting user data.
+				x.ctx.ui.notify(
+					err instanceof GroupsFileCorruptError
+						? err.message
+						: `Failed to remove group: ${String(err)}`,
+					"error",
+				);
+			}
+			return;
+		}
+		x.ctx.ui.notify(describeGroup(name), "info");
+	},
+	actuate: async (x, input) => {
+		const unit = input.args[0]!;
+		const verb = input.args[1];
+		if (unit === "all") {
+			if (verb !== undefined) {
+				x.ctx.ui.notify(
+					runToggle("/tbox all", () =>
+						toggleAll(x.pi, verb === "on", x.ctx.sessionManager),
+					),
+					"info",
+				);
+			} else {
+				// Bare `/tbox all` prints the actuate usage line plus prose.
+				x.ctx.ui.notify(
+					`${usageLine(tboxSpec, "actuate")} — enable or disable all toolsets.`,
+					"info",
+				);
+			}
+			return;
+		}
+		if (unit.startsWith("+")) {
+			// The router does not strip the glyph — the raw token arrives
+			// and is stripped here.
+			const toolsetId = unit.slice(1);
+			if (verb !== undefined) {
+				x.ctx.ui.notify(
+					runToggle(`/tbox ${unit}`, () =>
+						actuateToolset(
+							x.pi,
+							toolsetId,
+							verb === "on",
+							x.ctx.sessionManager,
+						),
+					),
+					"info",
+				);
+			} else {
+				x.ctx.ui.notify(describeToolset(toolsetId, x.branch), "info");
+			}
+			return;
+		}
+		if (verb !== undefined) {
+			x.ctx.ui.notify(
+				runToggle(`/tbox ${unit}`, () =>
+					actuateGroup(x.pi, unit, verb === "on", x.ctx.sessionManager),
+				),
+				"info",
+			);
+		} else {
+			x.ctx.ui.notify(describeGroup(unit), "info");
+		}
+	},
+};
+
+// ---------------------------------------------------------------------------
 // Factory
 // ---------------------------------------------------------------------------
 
@@ -165,30 +370,10 @@ export default function tboxFactory(pi: ExtensionAPI) {
 	let rawCtx: ExtensionContext | null = null;
 	let rerenderWired = false;
 
-	const USAGE =
-		"/tbox [list|status|all|focus|solo|group|chars|defaults|sync] | /tbox <group> on|off | /tbox +<toolset> on|off";
-	const SYNC_USAGE =
-		"Usage: /tbox sync — align the live tool set with declared toolset state.";
-	const STATUS_HELP =
-		"Usage: /tbox status — full status: toolsets, groups, focus, char-count split. Takes no arguments.";
-	const CHARS_HELP =
-		"Usage: /tbox chars — per-toolset context char counts. Takes no arguments.";
-	const ALL_USAGE =
-		"Usage: /tbox all on | /tbox all off — enable or disable all toolsets.";
-	const SOLO_USAGE =
-		"Usage: /tbox solo <group> | /tbox solo +<toolset> — everything off, one unit on. Like focus, but no lock.";
-	const FOCUS_USAGE =
-		"Usage: /tbox focus <group> | /tbox focus +<toolset> | /tbox focus off | /tbox focus release — focus on a group or toolset, or exit focus.";
-	const GROUP_USAGE =
-		"Usage: /tbox group <name> [edit|remove] | /tbox group list — edit or remove a group, or list all groups.";
-	const TOOLSET_USAGE =
-		"Usage: /tbox +<toolset> on | /tbox +<toolset> off — enable or disable a toolset.";
-	const GROUP_TOGGLE_USAGE =
-		"Usage: /tbox <group> on | /tbox <group> off — enable or disable a group.";
-
 	// --- Register /tbox command handler ---
 	pi.registerCommand("tbox", {
-		description: "Cross-extension tool manager. Usage: " + USAGE,
+		description: describeCommand(tboxSpec),
+		getArgumentCompletions: argumentCompletions(tboxSpec, subjectSuppliers),
 		handler: async (args, ctx) => {
 			// Defer gate — a deferring child gets no tbox command surface at
 			// all: every governance-writing flow is reachable only through
@@ -212,266 +397,25 @@ export default function tboxFactory(pi: ExtensionAPI) {
 			const branch = ctx.sessionManager.getBranch();
 			syncMcpToolsets(pi, branch, ctx.ui.notify);
 
-			const trimmed = args.trim();
-			if (!trimmed) {
-				ctx.ui.notify(formatBareHelp(), "info");
-				return;
+			const route = await dispatch(
+				tboxSpec,
+				handlers,
+				{ pi, ctx, branch },
+				args,
+			);
+			// The notice render: help and error routes carry the router's prose
+			// (renderRoute is the default renderer — refusal wording lives with
+			// the guard, in pi-input), the run routes' copy is the handlers'
+			// own.
+			if (route.kind !== "run") {
+				ctx.ui.notify(renderRoute(tboxSpec, route), route.level);
 			}
 
-			const { command, rest, flags } = parseArgs(trimmed);
-
-			if (!command) {
-				ctx.ui.notify("Usage: " + USAGE, "info");
-				return;
-			}
-
-			// Shared invocation guard at dispatch. invocationHandled marks help
-			// or a rejection, so the drift seam below only runs for commands
-			// that actually executed.
-			let invocationHandled = false;
-			const guard = (
-				known: ReadonlySet<string>,
-				maxWords: number,
-				cmd: string,
-				help: string,
-			): boolean => {
-				const err = invocationError(flags, known, rest, maxWords, cmd, help);
-				if (err === null) return false;
-				ctx.ui.notify(err.message, err.level);
-				invocationHandled = true;
-				return true;
-			};
-
-			switch (command) {
-				case "list": {
-					// Dispatch is the sole guard; formatList assumes a validated
-					// invocation, so level === "error" past the guard means only the
-					// --active/--inactive conflict.
-					if (guard(KNOWN_LIST_FLAGS, 1, "list", LIST_HELP)) break;
-					const { message, level } = formatList(pi, trimmed);
-					ctx.ui.notify(message, level);
-					if (level === "error") invocationHandled = true;
-					break;
-				}
-				case "status": {
-					if (guard(NO_FLAGS, 1, "status", STATUS_HELP)) break;
-					const output = formatStatus(pi, branch);
-					ctx.ui.notify(output, "info");
-					break;
-				}
-				case "all": {
-					if (guard(NO_FLAGS, 2, "all", ALL_USAGE)) break;
-					const sub = rest[1];
-					if (sub === "on") {
-						ctx.ui.notify(
-							runToggle("/tbox all", () =>
-								toggleAll(pi, true, ctx.sessionManager),
-							),
-							"info",
-						);
-					} else if (sub === "off") {
-						ctx.ui.notify(
-							runToggle("/tbox all", () =>
-								toggleAll(pi, false, ctx.sessionManager),
-							),
-							"info",
-						);
-					} else {
-						// Bare command = help; a typed-but-invalid operand is a
-						// rejection, like every guard rejection.
-						ctx.ui.notify(ALL_USAGE, sub ? "error" : "info");
-					}
-					break;
-				}
-				case "group": {
-					// /tbox group <name> [edit|remove] | /tbox group list
-					if (guard(NO_FLAGS, 3, "group", GROUP_USAGE)) break;
-					const name = rest[1];
-					if (!name) {
-						ctx.ui.notify(GROUP_USAGE, "info");
-						break;
-					}
-					// /tbox group list — name is "list", no second arg
-					if (name === "list" && !rest[2]) {
-						ctx.ui.notify(listGroups(), "info");
-						break;
-					}
-
-					const sub = rest[2];
-
-					// /tbox group list <junk> — "list" is a reserved word and
-					// can never be a group name, so the trailing args are a
-					// usage mistake. Show usage instead of the confusing
-					// 'No group named "list"'. edit/remove still route below
-					// so the reserved-name refusal path stays regression-safe.
-					if (name === "list" && sub !== "edit" && sub !== "remove") {
-						ctx.ui.notify(
-							'Usage: /tbox group list — list all groups. "list" is a reserved word and cannot be a group name.',
-							"error",
-						);
-						break;
-					}
-					if (sub && sub !== "edit" && sub !== "remove") {
-						ctx.ui.notify(GROUP_USAGE, "error");
-						break;
-					}
-					if (sub === "edit") {
-						ctx.ui.notify(await editGroup(name, ctx), "info");
-					} else if (sub === "remove") {
-						try {
-							ctx.ui.notify(
-								removeGroup(name)
-									? `Group "${name}" removed.`
-									: `No group named "${name}".`,
-								"info",
-							);
-						} catch (err) {
-							// Corrupt groups file: refuse loudly instead of
-							// silently overwriting user data.
-							ctx.ui.notify(
-								err instanceof GroupsFileCorruptError
-									? err.message
-									: `Failed to remove group: ${String(err)}`,
-								"error",
-							);
-						}
-					} else {
-						// Bare `/tbox group <name>` — report the group's units.
-						ctx.ui.notify(describeGroup(name), "info");
-					}
-					break;
-				}
-
-				case "solo": {
-					if (guard(NO_FLAGS, 2, "solo", SOLO_USAGE)) break;
-					const target = rest[1];
-					if (!target) {
-						ctx.ui.notify(SOLO_USAGE, "info");
-						break;
-					}
-					ctx.ui.notify(
-						runToggle("/tbox solo", () =>
-							soloUnit(pi, target, ctx.sessionManager),
-						),
-						"info",
-					);
-					break;
-				}
-				case "chars": {
-					if (guard(NO_FLAGS, 1, "chars", CHARS_HELP)) break;
-					ctx.ui.notify(formatByChars(pi), "info");
-					break;
-				}
-				case "focus": {
-					if (guard(NO_FLAGS, 2, "focus", FOCUS_USAGE)) break;
-					const sub = rest[1];
-					if (sub === "off") {
-						ctx.ui.notify(focusOff(pi, branch), "info");
-					} else if (sub === "release") {
-						ctx.ui.notify(
-							runToggle("/tbox focus release", () =>
-								focusRelease(pi, ctx.sessionManager),
-							),
-							"info",
-						);
-					} else if (sub) {
-						ctx.ui.notify(
-							runToggle("/tbox focus", () => focusUnit(pi, sub)),
-							"info",
-						);
-					} else {
-						ctx.ui.notify(FOCUS_USAGE, "info");
-					}
-					break;
-				}
-				case "defaults": {
-					const result = handleDefaults(pi, ctx, trimmed);
-					ctx.ui.notify(result.message, result.level);
-					break;
-				}
-				case "sync": {
-					// Takes no arguments — the shared guard, like every subcommand:
-					// --help first, unknown flags and trailing words rejected.
-					if (guard(NO_FLAGS, 1, "sync", SYNC_USAGE)) break;
-					// No checkFocusGuard — sync's desired state is derived from
-					// focus itself (mode-aware effectiveEnabled), the same
-					// principle that exempts focusRelease. Not a toggle flow:
-					// no refusal surface, so no runToggle seam.
-					const result = syncToolsets(pi, branch);
-					ctx.ui.notify(result.message, result.level);
-					// The no-op path writes nothing, so no changed event fires —
-					// repaint here for a stale drift marker to clear, like the
-					// stats seam does.
-					rerenderSlot(pi);
-					break;
-				}
-				default: {
-					// `+` prefix → toolset direct toggle
-					if (command.startsWith("+")) {
-						const toolsetId = command.slice(1);
-						if (guard(NO_FLAGS, 2, command, TOOLSET_USAGE)) break;
-						const sub = rest[1];
-						if (sub === "on") {
-							ctx.ui.notify(
-								runToggle(`/tbox +${toolsetId}`, () =>
-									actuateToolset(pi, toolsetId, true, ctx.sessionManager),
-								),
-								"info",
-							);
-						} else if (sub === "off") {
-							ctx.ui.notify(
-								runToggle(`/tbox +${toolsetId}`, () =>
-									actuateToolset(pi, toolsetId, false, ctx.sessionManager),
-								),
-								"info",
-							);
-						} else if (!sub) {
-							ctx.ui.notify(describeToolset(toolsetId, branch), "info");
-						} else {
-							ctx.ui.notify(TOOLSET_USAGE, "error");
-						}
-						break;
-					}
-
-					// Group shorthand: `/tbox <group> on|off`. Since group
-					// names exclude reserved words and `+`, the bare form
-					// never collides with subcommands.
-					if (isReserved(command)) {
-						ctx.ui.notify(
-							`Unknown subcommand: "${command}". Usage: ${USAGE}`,
-							"error",
-						);
-						break;
-					}
-					if (guard(NO_FLAGS, 2, command, GROUP_TOGGLE_USAGE)) break;
-					const sub = rest[1];
-					if (sub === "on") {
-						ctx.ui.notify(
-							runToggle(`/tbox ${command}`, () =>
-								actuateGroup(pi, command, true, ctx.sessionManager),
-							),
-							"info",
-						);
-					} else if (sub === "off") {
-						ctx.ui.notify(
-							runToggle(`/tbox ${command}`, () =>
-								actuateGroup(pi, command, false, ctx.sessionManager),
-							),
-							"info",
-						);
-					} else if (!sub) {
-						ctx.ui.notify(describeGroup(command), "info");
-					} else {
-						ctx.ui.notify(GROUP_TOGGLE_USAGE, "error");
-					}
-				}
-			}
-
-			// Drift seam — stats commands diagnose drift. The predicate runs
+			// Drift seam — stats run routes only (see DRIFT_SEAM_PATHS).
+			// Runs after the stats output's own notify; the predicate runs
 			// twice per invocation (here for the bubble, again inside the
-			// repaint's provider check); handled invocations (help served or
-			// rejected) skip the seam — not diagnostic invocations.
-			if (DRIFT_SEAM_COMMANDS.has(command) && !invocationHandled) {
+			// repaint's provider check).
+			if (route.kind === "run" && DRIFT_SEAM_PATHS.has(route.path)) {
 				const facts = computeDrift(pi, branch);
 				if (facts.length > 0) {
 					ctx.ui.notify(driftWarningMessage(facts), "warning");

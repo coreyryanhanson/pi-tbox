@@ -30,12 +30,12 @@ import {
 	type BranchReader,
 } from "pi-tool-masking";
 import {
+	groupNameProblem,
 	readGroups,
 	writeGroup,
 	type GroupSpec,
 	GroupsFileCorruptError,
 } from "../config/settings-reader.js";
-import { isReserved } from "./reserved.js";
 import { getFocusUnit } from "./status-slot.js";
 import { GroupEditorComponent } from "./group-editor.js";
 
@@ -50,6 +50,12 @@ const DRIFT_CAVEAT =
 // Load + resolve
 // ---------------------------------------------------------------------------
 
+/** Quote a group name for a command hint only when tokenization requires it. */
+export function quoteGroupName(name: string): string {
+	if (!/\s/.test(name) && !/^["']/.test(name)) return name;
+	return `"${name.replaceAll('"', '\\"')}"`;
+}
+
 /**
  * Read a named group from config, or return an error message.
  */
@@ -60,7 +66,7 @@ export function resolveGroup(
 	const group = groups[name];
 	if (!group)
 		return {
-			error: `No group named "${name}". Create one with: /tbox group ${name} edit`,
+			error: `No group named "${name}". Create one with: /tbox group ${quoteGroupName(name)} edit`,
 		};
 	return { group };
 }
@@ -82,8 +88,11 @@ export async function editGroup(
 	name: string,
 	ctx: ExtensionContext,
 ): Promise<string> {
-	if (isReserved(name) || name.includes("+")) {
-		return `"${name}" is not a valid group name (reserved word or "+").`;
+	const problem = groupNameProblem(name);
+	if (problem !== undefined) {
+		// Invalid shapes that pass the router reach here; reject before
+		// opening the picker so an unsavable name is never edited.
+		return problem;
 	}
 	if (ctx.mode !== "tui") {
 		return "Group editing requires interactive mode.";
@@ -157,9 +166,10 @@ export function describeGroup(name: string): string {
 	const resolved = resolveGroup(name);
 	if ("error" in resolved) return resolved.error;
 	const g = resolved.group;
+	const quoted = quoteGroupName(name);
 	if (g.toolsets.length === 0)
-		return `Group "${name}" — (empty). Use /tbox ${name} on|off.`;
-	return `Group "${name}" — toolsets: ${g.toolsets.join(", ")}. Use /tbox ${name} on|off.`;
+		return `Group "${name}" — (empty). Use /tbox ${quoted} on|off.`;
+	return `Group "${name}" — toolsets: ${g.toolsets.join(", ")}. Use /tbox ${quoted} on|off.`;
 }
 
 /**

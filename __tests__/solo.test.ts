@@ -156,7 +156,7 @@ describe("/tbox solo", () => {
 	it("unregistered group member is dropped from the ops, not a batch throw", () => {
 		// forwardClosure adds unregistered seeds to toolsetIds; the batch
 		// throws a plain Error on an explicit unregistered op, so the
-		// registered filter must drop them (the old byId.get(id)?. tolerance).
+		// registered filter must drop them.
 		setup(pi, mock);
 		writeGroup("mixed", { toolsets: ["portal.web", "ghost.tool"] });
 

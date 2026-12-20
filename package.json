@@ -55,6 +55,7 @@
 		"prepare": "husky"
 	},
 	"dependencies": {
+		"pi-input": "0.1.0",
 		"pi-tool-masking": "^2.1.0"
 	},
 	"peerDependencies": {
@@ -67,10 +68,11 @@
 		"husky": "9.1.7",
 		"lint-staged": "17.7.0",
 		"markdownlint-cli2": "0.24.2",
-		"node-repo-tooling": "github:coreyryanhanson/node-repo-tooling#v0.1.0",
+		"node-repo-tooling": "github:coreyryanhanson/node-repo-tooling#v0.1.1",
 		"oxfmt": "0.82.0",
 		"oxlint": "1.97.0",
 		"prettier": "3.10.2",
+		"semver": "^7.8.6",
 		"typescript": "^7.0.2",
 		"vitest": "5.1.2"
 	},

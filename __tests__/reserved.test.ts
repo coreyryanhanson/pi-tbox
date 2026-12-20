@@ -1,7 +1,8 @@
 import { describe, it, expect, beforeEach, afterEach } from "vitest";
 import { MockPI, readerOf } from "./mock-pi.js";
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
-import { isReserved } from "../src/reserved.js";
+import { reservedLiterals } from "pi-input/command";
+import { tboxSpec } from "../src/spec.js";
 import {
 	setGroupsOverrideForTests,
 	writeGroup,
@@ -10,43 +11,59 @@ import { autoRegisterBuiltinAndOrphans } from "../src/registry.js";
 import { getRegisteredToolsets } from "pi-tool-masking";
 
 // ---------------------------------------------------------------------------
-// isReserved / wordlist
+// Derived reserved set — the spec is the source of truth
 // ---------------------------------------------------------------------------
 
-describe("reserved wordlist", () => {
-	it("seed subcommands are all reserved", () => {
-		for (const w of [
-			"status",
-			"focus",
-			"solo",
-			"all",
-			"list",
-			"group",
-			"on",
-			"off",
-			"edit",
-			"remove",
-			"chars",
-		]) {
-			expect(isReserved(w)).toBe(true);
+describe("derived reserved set", () => {
+	beforeEach(() => {
+		// The gate tests below run against the in-memory override, never
+		// the real groups file.
+		setGroupsOverrideForTests({});
+	});
+
+	afterEach(() => {
+		setGroupsOverrideForTests(null);
+	});
+
+	// The frozen copy: every word the /tbox grammar can claim. Equality, not
+	// a superset — a spec word accidentally declared would otherwise become
+	// a silent permanent group-name ban.
+	const FROZEN_RESERVED_WORDS = [
+		"status",
+		"focus",
+		"solo",
+		"all",
+		"list",
+		"group",
+		"on",
+		"off",
+		"edit",
+		"remove",
+		"chars",
+		"defaults",
+		"release",
+		"restore",
+		"sync",
+		"save",
+		"clear",
+	];
+
+	it("the spec-derived set equals the frozen copy", () => {
+		const derived = reservedLiterals(tboxSpec);
+		expect([...derived].sort()).toEqual([...FROZEN_RESERVED_WORDS].sort());
+	});
+
+	it("the write gate refuses every reserved name, including overwrites", () => {
+		for (const word of FROZEN_RESERVED_WORDS) {
+			expect(() => writeGroup(word, { toolsets: [] })).toThrow("reserved word");
 		}
+		// Overwrites of existing entries pass the same gate.
+		setGroupsOverrideForTests({ save: { toolsets: ["portal.web"] } });
+		expect(() => writeGroup("save", { toolsets: [] })).toThrow("reserved word");
 	});
 
-	it("defaults, release, restore, sync are reserved", () => {
-		for (const w of ["defaults", "release", "restore", "sync"]) {
-			expect(isReserved(w)).toBe(true);
-		}
-	});
-
-	it("a group named restore is rejected at creation with the reserved-word error", () => {
-		expect(() => writeGroup("restore", { toolsets: ["portal.web"] })).toThrow(
-			"reserved word",
-		);
-	});
-
-	it("non-reserved names are not reserved", () => {
-		expect(isReserved("mygroup")).toBe(false);
-		expect(isReserved("portal")).toBe(false);
+	it("a non-reserved name still writes", () => {
+		expect(() => writeGroup("research", { toolsets: [] })).not.toThrow();
 	});
 });
 
@@ -106,24 +123,25 @@ describe("reserved-word dispatch via /tbox", () => {
 	});
 
 	it("/tbox list on (reserved 'list') does NOT actuate a group — rejects the trailing word", async () => {
-		// Even though "on" is a valid action, "list" is reserved so the
-		// subcommand wins. The trailing "on" is rejected, never actuated.
+		// Even though "on" is a valid action, "list" routes to the list leaf,
+		// whose grammar takes no payload — the trailing word is refused.
 		await mock.dispatchCommand("list on");
 
 		const notify = mock.getLastNotify();
 		expect(notify).toBeDefined();
 		// Rejection, not a group-actuation line.
-		expect(notify!.message).toContain('unexpected argument "on"');
+		expect(notify!.level).toBe("error");
 		expect(notify!.message).not.toContain("Enabled group");
 	});
 
-	it("/tbox focus on dispatches to the focus subcommand, not group shorthand", async () => {
+	it("/tbox focus on refuses at the router — a reserved word cannot fill the subject slot", async () => {
 		await mock.dispatchCommand("focus on");
 		const notify = mock.getLastNotify();
 		expect(notify).toBeDefined();
-		// "focus" is a real subcommand, so this goes to the focus handler,
-		// not the group shorthand. "on" as a focus unit won't match anything.
+		// The router's reserved refusal, not the focus handler's no-group
+		// notice and never a group actuation.
+		expect(notify!.level).toBe("error");
 		expect(notify!.message).not.toContain("Enabled group");
-		expect(notify!.message).toContain("No group matching");
+		expect(notify!.message).not.toContain("No group matching");
 	});
 });

@@ -182,6 +182,18 @@ describe("groups store — global, cross-directory", () => {
 			);
 		});
 
+		it("rejects empty, whitespace-only, and --prefixed names", () => {
+			expect(() => writeGroup("", { toolsets: [] })).toThrow(
+				"must not be empty",
+			);
+			expect(() => writeGroup("   ", { toolsets: [] })).toThrow(
+				"must not be empty",
+			);
+			expect(() => writeGroup("--global", { toolsets: [] })).toThrow(
+				'must not start with "--"',
+			);
+		});
+
 		it("allows valid names including toolset ids", () => {
 			const file = join(tmp, "groups.json");
 			expect(() =>

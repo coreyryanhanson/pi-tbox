@@ -1,11 +1,11 @@
 /**
- * Defer-child gate tests (§4).
+ * Defer-child gate tests.
  *
- * Two gates cover every tbox entry point (the plan's §3 architecture —
- * no per-flow or function-level defer gates exist):
+ * Two gates cover every tbox entry point (no per-flow or function-level
+ * defer gates exist):
  *   - one message-producing `isDeferredChild()` gate at the `/tbox` command
  *     dispatch (covers every governance-writing flow, including the
- *     settings-writer flows the library's defer rule leaves live);
+ *     settings-tier flows the library's defer rule leaves live);
  *   - one silent gate at `captureAndRender` (session_start/session_tree) —
  *     a deferring child gets no registration, actuation, MCP sync, focus
  *     restore, slot render, or per-prompt re-scan wiring at all.

@@ -4,7 +4,6 @@ import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 import {
 	formatList,
 	formatStatus,
-	formatBareHelp,
 	formatGroupedList,
 	formatFlatList,
 	formatByChars,
@@ -637,25 +636,13 @@ describe("formatList", () => {
 	});
 
 	it("returns grouped view by default", () => {
-		const { message: output } = formatList(pi, "list");
+		const output = formatList(pi, {});
 		expect(output).toContain("Tools by group");
 	});
 
 	it("returns flat view with --flat flag", () => {
-		const { message: output } = formatList(pi, "list --flat");
+		const output = formatList(pi, { flat: true });
 		expect(output).toContain("All tools");
-	});
-
-	it("errors when --active and --inactive are combined", () => {
-		const { message: output, level } = formatList(
-			pi,
-			"list --active --inactive",
-		);
-		expect(level).toBe("error");
-		expect(output).toContain("Error");
-		expect(output).toContain("--active");
-		expect(output).toContain("--inactive");
-		expect(output).toContain("See: /tbox list --help.");
 	});
 
 	it("handles combined --flat --inactive flags", () => {
@@ -675,24 +662,14 @@ describe("formatList", () => {
 		autoRegisterBuiltinAndOrphans(pi);
 		mock.setActiveTools(["tool-a"]);
 
-		const { message: output } = formatList(pi, "list --flat --inactive");
+		const output = formatList(pi, { flat: true, inactive: true });
 		expect(output).toContain("All tools");
 		expect(output).toContain("tool-b");
 		expect(output).not.toContain("tool-a");
 	});
 
-	// Unknown-flag and --help rejections run at the dispatch seam; they are
-	// pinned in cli-consistency.test.ts. The --active/--inactive conflict is
-	// formatList's own logic, so it stays here.
-});
-
-describe("formatBareHelp", () => {
-	it("lists available subcommands", () => {
-		const output = formatBareHelp();
-
-		expect(output).toContain("list");
-		expect(output).toContain("status");
-	});
+	// Unknown-flag, --help and the --active/--inactive exclusivity are the
+	// router's; their outcomes are pinned in cli-consistency.test.ts.
 });
 
 describe("formatStatus", () => {

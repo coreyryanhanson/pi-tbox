@@ -39,7 +39,8 @@ import {
 } from "node:fs";
 import { homedir } from "node:os";
 import { join, dirname } from "node:path";
-import { isReserved } from "../src/reserved.js";
+import { reservedLiterals } from "pi-input/command";
+import { tboxSpec } from "../src/spec.js";
 
 // ---------------------------------------------------------------------------
 // Config path
@@ -169,27 +170,39 @@ export function readGroups(
 // ---------------------------------------------------------------------------
 
 /**
- * Validate a group name. Throws if the name is a reserved keyword or
- * contains `+` (the toolset-addressing prefix).
+ * Return why a group name is invalid, or undefined if valid. Rejects names
+ * the /tbox grammar or tokenizer cannot address: empty or whitespace-only,
+ * `--`-prefixed (flag namespace), spec-reserved words, and names containing
+ * `+` (the toolset-addressing prefix).
  */
-function validateGroupName(name: string): void {
-	if (isReserved(name)) {
-		throw new TypeError(
-			`"${name}" is a reserved word and cannot be used as a group name.`,
-		);
+export function groupNameProblem(name: string): string | undefined {
+	if (name.trim() === "")
+		return "Group name must not be empty or whitespace-only.";
+	if (name.startsWith("--"))
+		return `Group name "${name}" must not start with "--" (reserved for flag syntax).`;
+	if (reservedLiterals(tboxSpec).has(name)) {
+		return `"${name}" is a reserved word and cannot be used as a group name.`;
 	}
 	if (name.includes("+")) {
-		throw new TypeError(
-			`Group name "${name}" must not contain "+" (reserved for toolset addressing).`,
-		);
+		return `Group name "${name}" must not contain "+" (reserved for toolset addressing).`;
 	}
+	return undefined;
+}
+
+/**
+ * Validate a group name. Unconditional: every write — create and overwrite —
+ * passes through here.
+ */
+function validateGroupName(name: string): void {
+	const problem = groupNameProblem(name);
+	if (problem !== undefined) throw new TypeError(problem);
 }
 
 /**
  * Write (or overwrite) a group in the global store, preserving all other
  * groups in the file.
  *
- * Throws `TypeError` if `name` is a reserved word or contains `+`.
+ * Throws `TypeError` if `name` is invalid (see {@link groupNameProblem}).
  *
  * In test mode (when `setGroupsOverrideForTests` has set an override),
  * updates the override in place. In production, writes to the global

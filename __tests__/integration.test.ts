@@ -269,7 +269,7 @@ describe("integration — multi-extension registry", () => {
 	// -----------------------------------------------------------------------
 
 	it("list default grouped view shows all tools under correct toolset groups", () => {
-		const { message: output } = formatList(pi, "list");
+		const output = formatList(pi, {});
 
 		// portal.web shows its tool
 		expect(output).toContain("portal.web");
@@ -358,7 +358,7 @@ describe("integration — multi-extension registry", () => {
 	// Group management via dispatchCommand (end-to-end through the handler)
 	// -----------------------------------------------------------------------
 
-	it("dispatchCommand routes bare /tbox to formatBareHelp", async () => {
+	it("dispatchCommand routes bare /tbox to the generated menu", async () => {
 		// Load the factory (which registers the command) on top of our fixture
 		const mod = await import("../index.js");
 		mod.default(pi);
@@ -369,7 +369,8 @@ describe("integration — multi-extension registry", () => {
 
 		const notify = mock.getLastNotify();
 		expect(notify).toBeDefined();
-		expect(notify!.message).toContain("Subcommands");
+		expect(notify!.level).toBe("info");
+		expect(notify!.message).toContain("list");
 	});
 
 	it("dispatchCommand group list shows groups", async () => {
@@ -387,9 +388,9 @@ describe("integration — multi-extension registry", () => {
 		expect(notify!.message).toContain("test-group");
 	});
 
-	it("/tbox group list <extra> shows usage, not a group lookup", async () => {
-		// "list" is reserved, so trailing args are a usage mistake — show
-		// usage rather than 'No group named "list"'.
+	it("/tbox group list <extra> refuses at the router, not a group lookup", async () => {
+		// "list" routes to the list-all leaf, whose grammar takes no
+		// payload — the trailing word refuses rather than a group lookup.
 		writeGroup("test-group", { toolsets: ["portal.web"] });
 
 		const mod = await import("../index.js");
@@ -401,7 +402,7 @@ describe("integration — multi-extension registry", () => {
 
 		const notify = mock.getLastNotify();
 		expect(notify).toBeDefined();
-		expect(notify!.message).toContain("Usage: /tbox group list");
+		expect(notify!.level).toBe("error");
 		expect(notify!.message).not.toContain('No group named "list"');
 	});
 
@@ -420,26 +421,6 @@ describe("integration — multi-extension registry", () => {
 		);
 	});
 
-	it("rejects unknown flags on the stats commands", async () => {
-		const mod = await import("../index.js");
-		mod.default(pi);
-		mock.fireLifecycleEvent("session_start");
-		mock.clearUiRecords();
-
-		await mock.dispatchCommand("status --bogus");
-		const statusNotify = mock.getLastNotify();
-		expect(statusNotify).toBeDefined();
-		expect(statusNotify!.message).toContain("unknown flag --bogus");
-		expect(statusNotify!.message).toContain("/tbox status --help");
-
-		mock.clearUiRecords();
-		await mock.dispatchCommand("chars --bogus");
-		const charsNotify = mock.getLastNotify();
-		expect(charsNotify).toBeDefined();
-		expect(charsNotify!.message).toContain("unknown flag --bogus");
-		expect(charsNotify!.message).toContain("/tbox chars --help");
-	});
-
 	it("bare /tbox restore is reserved, not a group lookup", async () => {
 		const mod = await import("../index.js");
 		mod.default(pi);
@@ -451,7 +432,8 @@ describe("integration — multi-extension registry", () => {
 
 		const notify = mock.getLastNotify();
 		expect(notify).toBeDefined();
-		expect(notify!.message).toContain('Unknown subcommand: "restore"');
+		// The router's reserved refusal — never a group lookup or actuation.
+		expect(notify!.level).toBe("error");
 		expect(notify!.message).not.toContain("No group");
 		expect(new Set(pi.getActiveTools())).toEqual(activeBefore);
 	});
@@ -486,15 +468,14 @@ describe("integration — multi-extension registry", () => {
 		expect(readFileSync(file, "utf-8")).toBe(corrupt);
 	});
 
-	it("/tbox group <reserved> edit refuses early without opening the picker", async () => {
-		// Regression: `/tbox group list edit` used to reach editGroup("list"),
-		// which opened the picker and then threw inside the save callback when
-		// writeGroup rejected the reserved name.
+	it("/tbox group <reserved> edit refuses at the router without opening the picker", async () => {
+		// Reserved names are refused at the router before any picker opens
+		// or any save occurs.
 		const mod = await import("../index.js");
 		mod.default(pi);
 		mock.fireLifecycleEvent("session_start");
 
-		for (const name of ["list", "status", "+portal.web"]) {
+		for (const name of ["list", "status"]) {
 			mock.clearUiRecords();
 			// Queue a plausible picker interaction; if the picker ever opens,
 			// the drain loop hits the onSave TypeError and the dispatch rejects.
@@ -503,9 +484,33 @@ describe("integration — multi-extension registry", () => {
 
 			const notify = mock.getLastNotify();
 			expect(notify).toBeDefined();
-			expect(notify!.message).toContain(`"${name}" is not a valid group name`);
+			// Router refusal (arity on the list-all leaf, reserved on the
+			// subject slot) — never the picker, never a save.
+			expect(notify!.level).toBe("error");
 			expect(notify!.message).not.toContain("saved");
 			expect(notify!.message).not.toContain("cancelled");
+		}
+	});
+
+	it("/tbox group <name> edit refuses names containing + before opening the picker", async () => {
+		// Names containing `+` are not reserved literals, so the router passes
+		// them; editGroup's own check still refuses them before the picker opens.
+		const mod = await import("../index.js");
+		mod.default(pi);
+		mock.fireLifecycleEvent("session_start");
+
+		for (const name of ["+portal.web", "a+b"]) {
+			mock.clearUiRecords();
+			mock.setCustomKeySequence([mock.keyFor("ctrl+s")]);
+			await mock.dispatchCommand(`group ${name} edit`);
+
+			const notify = mock.getLastNotify();
+			expect(notify).toBeDefined();
+			expect(notify!.level).toBe("info");
+			expect(notify!.message).toContain(
+				`Group name "${name}" must not contain "+"`,
+			);
+			expect(notify!.message).not.toContain("saved");
 		}
 	});
 });

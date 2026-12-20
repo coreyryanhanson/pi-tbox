@@ -11,7 +11,13 @@ import {
 	getRegisteredToolsets,
 	readToolsetDefaults,
 } from "pi-tool-masking";
-import { handleDefaults } from "../src/defaults.js";
+import {
+	defaultsClear,
+	defaultsRead,
+	defaultsRestore,
+	defaultsSave,
+} from "../src/defaults.js";
+import type { Flags } from "pi-input/command";
 import { focusUnit } from "../src/focus.js";
 import { setFocusUnit, getFocusUnit } from "../src/status-slot.js";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
@@ -115,11 +121,18 @@ describe("/tbox defaults (settings)", () => {
 		return mock.createCommandContext();
 	}
 
+	const globalFlags = (): Flags => new Map([["global", true as const]]);
+	const readDefaults = () => defaultsRead();
+	const saveDefaults = (flags: Flags = new Map()) =>
+		defaultsSave(flags, ctx().sessionManager.getBranch());
+	const clearDefaults = (flags: Flags = new Map()) => defaultsClear(flags);
+	const restoreDefaults = () => defaultsRestore(pi, ctx());
+
 	describe("save", () => {
 		it("project save writes a full snapshot; global save writes a sparse diff", () => {
 			// Everything at its packaged default → project pins all three to
 			// live state (full snapshot, not a diff).
-			let result = handleDefaults(pi, ctx(), "defaults save");
+			let result = saveDefaults();
 			expect(result.level).toBe("info");
 			expect(result.message).toContain("Saved 3 toolset defaults");
 			expect(readToolsetDefaults("project")).toEqual({
@@ -134,7 +147,7 @@ describe("/tbox defaults (settings)", () => {
 			getRegisteredToolsets()
 				.find((e) => e.spec.id === "beta.tool")!
 				.toolset.disable(pi, ctx().sessionManager);
-			result = handleDefaults(pi, ctx(), "defaults save");
+			result = saveDefaults();
 			expect(result.message).toContain("Saved 3 toolset defaults");
 			expect(result.message).toContain(".pi/settings.json");
 			expect(readToolsetDefaults("project")).toEqual({
@@ -143,19 +156,19 @@ describe("/tbox defaults (settings)", () => {
 				[KEY.gamma]: { enabled: false },
 			});
 
-			result = handleDefaults(pi, ctx(), "defaults save --global");
+			result = saveDefaults(globalFlags());
 			expect(result.message).toContain("Saved 1 toolset default");
 			expect(readToolsetDefaults("global")).toEqual({
 				[KEY.beta]: { enabled: false },
 			});
 		});
 
-		it("scope: bare → project, --global → global, --project → usage error, no write", () => {
+		it("scope: bare → project, --global → global", () => {
 			getRegisteredToolsets()
 				.find((e) => e.spec.id === "beta.tool")!
 				.toolset.disable(pi, ctx().sessionManager);
 
-			handleDefaults(pi, ctx(), "defaults save");
+			saveDefaults();
 			expect(readToolsetDefaults("project")).toEqual({
 				[KEY.alpha]: { enabled: true },
 				[KEY.beta]: { enabled: false },
@@ -163,35 +176,18 @@ describe("/tbox defaults (settings)", () => {
 			});
 			expect(readToolsetDefaults("global")).toEqual({});
 
-			const globalResult = handleDefaults(pi, ctx(), "defaults save --global");
+			const globalResult = saveDefaults(globalFlags());
 			expect(globalResult.level).toBe("info");
 			expect(readToolsetDefaults("global")).toEqual({
 				[KEY.beta]: { enabled: false },
 			});
-
-			const before = {
-				global: readToolsetDefaults("global"),
-				project: readToolsetDefaults("project"),
-			};
-			const projectResult = handleDefaults(
-				pi,
-				ctx(),
-				"defaults save --project",
-			);
-			expect(projectResult.level).toBe("error");
-			expect(projectResult.message).toContain("unknown flag --project");
-			expect(projectResult.message).toContain("/tbox defaults --help");
-			expect({
-				global: readToolsetDefaults("global"),
-				project: readToolsetDefaults("project"),
-			}).toEqual(before);
 		});
 
 		it("during focus captures the allowlist selection as pins (not refused)", () => {
 			// Focus gamma (packaged default off) → gamma on, alpha/beta off.
 			focusUnit(pi, "+gamma.tool");
 
-			const result = handleDefaults(pi, ctx(), "defaults save");
+			const result = saveDefaults();
 
 			expect(result.level).toBe("info"); // no focus-guard refusal
 			expect(result.message).toContain("Saved 3 toolset defaults");
@@ -208,7 +204,7 @@ describe("/tbox defaults (settings)", () => {
 			// differs from its packaged default, so all three get pinned.
 			focusUnit(pi, "+gamma.tool");
 
-			const result = handleDefaults(pi, ctx(), "defaults save --global");
+			const result = saveDefaults(globalFlags());
 
 			expect(result.level).toBe("info");
 			expect(result.message).toContain("Saved 3 toolset defaults");
@@ -221,18 +217,18 @@ describe("/tbox defaults (settings)", () => {
 		});
 	});
 
-	describe("show", () => {
+	describe("read (bare input)", () => {
 		it("empty state prints the no-pins message", () => {
-			const result = handleDefaults(pi, ctx(), "defaults show");
+			const result = readDefaults();
 			expect(result.level).toBe("info");
 			expect(result.message).toContain(
 				"No toolset defaults pinned in settings",
 			);
 		});
 
-		it("bare /tbox defaults defaults to show", () => {
+		it("bare /tbox defaults lists the pins", () => {
 			pinSettingsDefaultsForTests({ [KEY.alpha]: { enabled: false } });
-			const result = handleDefaults(pi, ctx(), "defaults");
+			const result = readDefaults();
 			expect(result.message).toContain("Toolset defaults pinned in settings");
 			expect(result.message).toContain(KEY.alpha);
 		});
@@ -242,7 +238,7 @@ describe("/tbox defaults (settings)", () => {
 				[KEY.beta]: { enabled: false },
 				[KEY.alpha]: { enabled: true },
 			});
-			const result = handleDefaults(pi, ctx(), "defaults show");
+			const result = readDefaults();
 			expect(result.level).toBe("info");
 			expect(result.message.indexOf(KEY.alpha)).toBeLessThan(
 				result.message.indexOf(KEY.beta),
@@ -258,12 +254,12 @@ describe("/tbox defaults (settings)", () => {
 				toolsetDefaults: { [KEY.alpha]: { enabled: false } },
 			});
 
-			let result = handleDefaults(pi, ctx(), "defaults clear --global");
+			let result = clearDefaults(globalFlags());
 			expect(result.level).toBe("info");
 			expect(result.message).toContain("Cleared toolset defaults from");
 			expect(readToolsetDefaults("global")).toEqual({});
 
-			result = handleDefaults(pi, ctx(), "defaults clear");
+			result = clearDefaults();
 			expect(result.message).toContain("No toolsetDefaults block in");
 			expect(result.message).toContain("project scope");
 			expect(result.message).toContain("— nothing to clear.");
@@ -281,7 +277,7 @@ describe("/tbox defaults (settings)", () => {
 				readBranchModeState(ctx().sessionManager.getBranch()).allowlist,
 			).toEqual(["gamma.tool"]);
 
-			const result = handleDefaults(pi, ctx(), "defaults restore");
+			const result = restoreDefaults();
 
 			expect(result.level).toBe("info");
 			expect(result.message).toBe("Restored 3 toolsets to settings defaults.");
@@ -302,69 +298,57 @@ describe("/tbox defaults (settings)", () => {
 		});
 
 		it("repeat restore with no intervening toggle writes zero tombstones", () => {
-			handleDefaults(pi, ctx(), "defaults restore");
+			restoreDefaults();
 			expect(mock.getEntries(KEY.alpha)).toHaveLength(0);
 			expect(mock.getEntries(KEY.beta)).toHaveLength(0);
 
-			handleDefaults(pi, ctx(), "defaults restore");
+			restoreDefaults();
 			expect(mock.getEntries(KEY.alpha)).toHaveLength(0);
 			expect(mock.getEntries(KEY.beta)).toHaveLength(0);
 		});
 	});
 
-	describe("flags + help", () => {
-		it("--help prints the help block before any other check", () => {
-			const result = handleDefaults(pi, ctx(), "defaults save --help");
-			expect(result.level).toBe("info");
-			expect(result.message).toContain("/tbox defaults");
-			expect(result.message).toContain("restore");
+	describe("flags + help (router-owned — outcome assertions)", () => {
+		beforeEach(async () => {
+			const mod = await import("../index.js");
+			mod.default(pi);
+			mock.fireLifecycleEvent("session_start");
+			mock.clearUiRecords();
+		});
+
+		it("--help serves the rule page before any other check", async () => {
+			await mock.dispatchCommand("defaults save --help");
+			expect(mock.getLastNotify()!.level).toBe("info");
 			// --help wins over the would-be save write: nothing was written.
 			expect(readToolsetDefaults("project")).toEqual({});
 		});
 
-		it("--help stays info-level, ahead of trailing-word rejection", () => {
-			const result = handleDefaults(pi, ctx(), "defaults save extra --help");
-			expect(result.level).toBe("info");
-			expect(result.message).toContain("/tbox defaults");
+		it("--help stays info-level, ahead of trailing-word rejection", async () => {
+			await mock.dispatchCommand("defaults save extra --help");
+			expect(mock.getLastNotify()!.level).toBe("info");
 		});
 
-		it("a trailing word is rejected at error (maxWords 2)", () => {
-			const result = handleDefaults(pi, ctx(), "defaults save extra");
-			expect(result.level).toBe("error");
-			expect(result.message).toContain('unexpected argument "extra"');
+		it("--project is rejected at error, writing nothing", async () => {
+			const before = {
+				global: readToolsetDefaults("global"),
+				project: readToolsetDefaults("project"),
+			};
+			await mock.dispatchCommand("defaults save --project");
+			expect(mock.getLastNotify()!.level).toBe("error");
+			expect(readToolsetDefaults("global")).toEqual(before.global);
+			expect(readToolsetDefaults("project")).toEqual(before.project);
 		});
 
-		it("an unknown -- flag is rejected with the pointed error", () => {
-			const result = handleDefaults(pi, ctx(), "defaults save --gloal");
-			expect(result.level).toBe("error");
-			expect(result.message).toContain("unknown flag --gloal");
-			expect(result.message).toContain("/tbox defaults --help");
-		});
+		it("--global is refused on the bare read and restore at the router; accepted on save and clear", async () => {
+			await mock.dispatchCommand("defaults --global");
+			expect(mock.getLastNotify()!.level).toBe("error");
+			await mock.dispatchCommand("defaults restore --global");
+			expect(mock.getLastNotify()!.level).toBe("error");
 
-		it("--global is rejected on show and restore; accepted on save and clear", () => {
-			for (const args of [
-				"defaults show --global",
-				"defaults restore --global",
-			]) {
-				const result = handleDefaults(pi, ctx(), args);
-				expect(result.level).toBe("error");
-				expect(result.message).toContain(
-					"--global only applies to 'save' and 'clear'",
-				);
-			}
-
-			const save = handleDefaults(pi, ctx(), "defaults save --global");
+			const save = saveDefaults(globalFlags());
 			expect(save.level).toBe("info");
-			const clear = handleDefaults(pi, ctx(), "defaults clear --global");
+			const clear = clearDefaults(globalFlags());
 			expect(clear.level).toBe("info");
-		});
-
-		it("an unknown defaults subcommand is rejected", () => {
-			const result = handleDefaults(pi, ctx(), "defaults frobnicate");
-			expect(result.level).toBe("error");
-			expect(result.message).toContain(
-				'unknown defaults subcommand "frobnicate"',
-			);
 		});
 	});
 
@@ -425,18 +409,22 @@ describe("/tbox defaults (disk round-trips)", () => {
 	function ctx() {
 		return mock.createCommandContext();
 	}
+	const readDefaults = () => defaultsRead();
+	const saveDefaults = (flags: Flags = new Map()) =>
+		defaultsSave(flags, ctx().sessionManager.getBranch());
+	const clearDefaults = (flags: Flags = new Map()) => defaultsClear(flags);
 
 	const globalPath = () => settings.globalSettings;
 	const projectPath = () => settings.projectSettings;
 
-	it("show attributes a global-only pin as [global]", () => {
+	it("read attributes a global-only pin as [global]", () => {
 		writeFileSync(
 			globalPath(),
 			JSON.stringify({ toolsetDefaults: { [KEY.alpha]: { enabled: false } } }) +
 				"\n",
 		);
 
-		const result = handleDefaults(pi, ctx(), "defaults show");
+		const result = readDefaults();
 		expect(result.level).toBe("info");
 		expect(result.message).toContain("[global]");
 		expect(result.message).not.toContain("(overrides global)");
@@ -454,25 +442,25 @@ describe("/tbox defaults (disk round-trips)", () => {
 				"\n",
 		);
 
-		const result = handleDefaults(pi, ctx(), "defaults show");
+		const result = readDefaults();
 		expect(result.message).toContain("disabled");
 		expect(result.message).toContain("[project] (overrides global)");
 	});
 
-	it("save (bare → project) then show attributes the new pin [project]", () => {
+	it("save (bare → project) then read attributes the new pin [project]", () => {
 		getRegisteredToolsets()
 			.find((e) => e.spec.id === "beta.tool")!
 			.toolset.disable(pi, ctx().sessionManager);
 
-		const save = handleDefaults(pi, ctx(), "defaults save");
+		const save = saveDefaults();
 		expect(save.level).toBe("info");
 		expect(save.message).toContain(projectPath());
 		expect(existsSync(projectPath())).toBe(true);
 
-		const show = handleDefaults(pi, ctx(), "defaults show");
-		expect(show.message).toContain(KEY.beta);
-		expect(show.message).toContain("[project]");
-		expect(show.message).not.toContain("(overrides global)");
+		const read = readDefaults();
+		expect(read.message).toContain(KEY.beta);
+		expect(read.message).toContain("[project]");
+		expect(read.message).not.toContain("(overrides global)");
 	});
 
 	it("clear removes only the toolsetDefaults block, preserving other keys", () => {
@@ -484,7 +472,7 @@ describe("/tbox defaults (disk round-trips)", () => {
 			}) + "\n",
 		);
 
-		const result = handleDefaults(pi, ctx(), "defaults clear");
+		const result = clearDefaults();
 		expect(result.level).toBe("info");
 		expect(result.message).toContain("Cleared toolset defaults from");
 		expect(result.message).toContain(projectPath());
@@ -500,7 +488,7 @@ describe("/tbox defaults (disk round-trips)", () => {
 	it("save with a corrupt settings.json surfaces the error as an error notify, no crash", () => {
 		writeFileSync(projectPath(), "{ not json !!");
 
-		const result = handleDefaults(pi, ctx(), "defaults save");
+		const result = saveDefaults();
 		expect(result.level).toBe("error");
 		expect(result.message).toContain(projectPath());
 		expect(result.message).toContain("Refusing to overwrite");
@@ -511,7 +499,7 @@ describe("/tbox defaults (disk round-trips)", () => {
 	it("clear with a non-object settings.json surfaces the error and never overwrites it", () => {
 		writeFileSync(projectPath(), JSON.stringify([1, 2, 3]));
 
-		const result = handleDefaults(pi, ctx(), "defaults clear");
+		const result = clearDefaults();
 		expect(result.level).toBe("error");
 		expect(result.message).toContain(projectPath());
 		expect(readFileSync(projectPath(), "utf-8")).toBe(

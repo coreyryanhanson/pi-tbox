@@ -1,5 +1,5 @@
 /**
- * Toggle-refusal seam tests (§4).
+ * Toggle-refusal seam tests.
  *
  * The dispatch seam (runToggle + toggleRefusalMessage in index.ts) is the
  * one catch seam for actuation flows: domain functions throw raw, refusals

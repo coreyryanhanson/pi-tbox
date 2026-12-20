@@ -7,6 +7,7 @@ import {
 	describeGroup,
 	getGroupNames,
 	listGroups,
+	quoteGroupName,
 } from "../src/groups.js";
 import {
 	setGroupsOverrideForTests,
@@ -155,6 +156,23 @@ describe("group config reading", () => {
 	it("describeGroup lists the units", () => {
 		const out = describeGroup("mygroup");
 		expect(out).toContain("portal.web");
+	});
+
+	it("quotes space-bearing names in command hints", () => {
+		setGroupsOverrideForTests({
+			"my group": { toolsets: [] },
+			"full group": { toolsets: ["portal.web"] },
+		});
+		expect(describeGroup("my group")).toContain('Use /tbox "my group" on|off.');
+		expect(describeGroup("full group")).toContain(
+			'Use /tbox "full group" on|off.',
+		);
+		const missing = resolveGroup("missing group");
+		expect("error" in missing).toBe(true);
+		if ("error" in missing)
+			expect(missing.error).toContain('/tbox group "missing group" edit');
+		expect(quoteGroupName("plain")).toBe("plain");
+		expect(quoteGroupName('say "hi"')).toBe('"say \\"hi\\""');
 	});
 });
 

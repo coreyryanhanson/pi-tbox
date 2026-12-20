@@ -294,14 +294,15 @@ describe("/tbox focus", () => {
 			expect(active.has("my-tool")).toBe(false);
 		});
 
-		it("errors on empty group", () => {
+		it("errors on empty group and quotes space-bearing names in the hint", () => {
 			setGroupsOverrideForTests({
-				empty: { toolsets: [] },
+				"empty group": { toolsets: [] },
 			});
 			setup(pi, mock);
 
-			const result = focusUnit(pi, "empty");
+			const result = focusUnit(pi, "empty group");
 			expect(result).toContain("has no toolsets");
+			expect(result).toContain('/tbox group "empty group" edit');
 		});
 	});
 
@@ -490,8 +491,7 @@ describe("/tbox focus", () => {
 			// portal.learn requires portal.web (defaults: both on). Pin the
 			// dependency off — focusOff must apply the dependent ON without
 			// cascading the pin away (forceToolsetEnabled is the no-cascade
-			// path; the old enable()-based loop re-enabled the dep via the
-			// forward requires cascade).
+			// path).
 			pinSettingsDefaultsForTests({
 				"toolset-state:portal.web": { enabled: false },
 			});
@@ -721,10 +721,8 @@ describe("/tbox focus", () => {
 		it("foreign allowlist governance is released deliberately (teardown, not no-op)", () => {
 			// A foreign extension enters allowlist mode mid-session via
 			// setDefaultResolutionMode — never touching tbox's focus mirror.
-			// The old restore-time mirror would no-op the release by
-			// staleness; the live branch read sees the mode and release
-			// proceeds: an explicitly commanded teardown ends the foreign
-			// governance and flushes a clean slate.
+			// The live branch read sees the mode, so an explicitly commanded
+			// teardown ends the foreign governance and flushes a clean slate.
 			setup(pi, mock);
 			setDefaultResolutionMode(pi, "allowlist", ["portal.web"]);
 			expect(getFocusUnit()).toBeNull(); // foreign — tbox's mirror untouched
@@ -763,8 +761,7 @@ describe("/tbox focus", () => {
 	// The planner-path release contract: refusals compensate (resolved state
 	// is exactly the pre-release state), the corrupt-entry class refuses
 	// up-front before any mutation, and release carries the planner's
-	// delta/repair/emit semantics instead of the old raw full-partition
-	// appendEntry flush.
+	// delta/repair/emit semantics.
 	describe("focus release via the planner — refusals and compensation", () => {
 		function lastEntryFor(key: string) {
 			return mock

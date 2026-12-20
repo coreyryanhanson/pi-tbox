@@ -245,12 +245,13 @@ describe("all via dispatchCommand", () => {
 		expect(notify!.level).toBe("info");
 	});
 
-	it("shows usage for bare all", async () => {
+	it("runs describe for bare all", async () => {
 		await mock.dispatchCommand("all");
 
 		const notify = mock.getLastNotify();
 		expect(notify).toBeDefined();
-		expect(notify!.message).toContain("Usage: /tbox all");
+		// The handler's describe, with the spec-derived form line.
+		expect(notify!.message).toContain("Usage:");
 		expect(notify!.level).toBe("info");
 	});
 });

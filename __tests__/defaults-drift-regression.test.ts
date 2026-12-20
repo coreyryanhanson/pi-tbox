@@ -2,7 +2,8 @@ import { describe, it, expect, beforeEach, afterEach } from "vitest";
 import { MockPI, branchOf, readerOf, useTempAgentDir } from "./mock-pi.js";
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 import { getRegisteredToolsets } from "pi-tool-masking";
-import { handleDefaults } from "../src/defaults.js";
+import { defaultsRestore, defaultsSave } from "../src/defaults.js";
+import type { Flags } from "pi-input/command";
 import { focusUnit, focusOff } from "../src/focus.js";
 import { toggleAll } from "../src/groups.js";
 import { setFocusUnit } from "../src/status-slot.js";
@@ -12,7 +13,7 @@ import { writeFileSync } from "node:fs";
 // File-wide temp settings dirs — never touches the developer's ~/.pi.
 const settings = useTempAgentDir();
 
-// Regression for the user's drift report:
+// Scenario:
 //   /tbox focus web
 //   /tbox defaults save
 //   /tbox focus off
@@ -20,11 +21,9 @@ const settings = useTempAgentDir();
 //   /tbox all off
 //   /tbox defaults save --global
 //   /tbox defaults restore
-// Expectation (fixed): web + search both enabled at the end.
-// With the old sparse-diff project save, search was silent in the project
-// file (live == packaged default at save time) and the later global
-// off-pin won the merge — search turned off. The full-snapshot project
-// save pins search explicitly, so the global change can't leak in.
+// Expected: web + search both enabled at the end. The project save pins
+// every registered toolset explicitly, so a toolset matching its packaged
+// default at save time cannot be turned off by a later global pin.
 
 const WEB = "pi-lean-dimension.web";
 const SEARCH = "pi-lean-dimension.search";
@@ -106,6 +105,10 @@ describe("drift repro: focus web → save → off → restore → all off → sa
 	function ctx() {
 		return mock.createCommandContext();
 	}
+	const globalFlags = (): Flags => new Map([["global", true as const]]);
+	const saveDefaults = (flags: Flags = new Map()) =>
+		defaultsSave(flags, ctx().sessionManager.getBranch());
+	const restoreDefaults = () => defaultsRestore(pi, ctx());
 	const globalPath = () => settings.globalSettings;
 	const projectPath = () => settings.projectSettings;
 	function live(id: string): boolean {
@@ -126,22 +129,22 @@ describe("drift repro: focus web → save → off → restore → all off → sa
 		focusUnit(pi, "web");
 
 		// 2. /tbox defaults save (project scope) — full snapshot pins web AND search.
-		handleDefaults(pi, ctx(), "defaults save");
+		saveDefaults();
 
 		// 3. /tbox focus off
 		focusOff(pi, branchOf(mock));
 
 		// 4. /tbox defaults restore
-		handleDefaults(pi, ctx(), "defaults restore");
+		restoreDefaults();
 
 		// 5. /tbox all off
 		toggleAll(pi, false, readerOf(mock));
 
 		// 6. /tbox defaults save --global
-		handleDefaults(pi, ctx(), "defaults save --global");
+		saveDefaults(globalFlags());
 
 		// 7. /tbox defaults restore
-		handleDefaults(pi, ctx(), "defaults restore");
+		restoreDefaults();
 
 		// The regression: web and search must BOTH stay enabled at the end —
 		// the project full snapshot pins search on, so the global off-pin

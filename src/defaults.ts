@@ -1,18 +1,18 @@
 /**
  * /tbox defaults — settings-tier pin management.
  *
- * Thin dispatch over pi-tool-masking's toolsetDefaults reader/writer:
+ * Leaf operations over pi-tool-masking's toolsetDefaults reader/writer and
+ * the effective-defaults apply path:
  * `save` snapshots live tool state as pins — project writes a **full
  * snapshot** (stable per-repo baseline), `--global` writes a **sparse
- * diff against the packaged default** (shared tweak layer); `show` lists
- * pins annotated by scope, `clear` removes a scope's toolsetDefaults
+ * diff against the packaged default** (shared tweak layer); bare input
+ * lists pins annotated by scope, `clear` removes a scope's toolsetDefaults
  * block, `restore` applies settings defaults to live state (lifting
- * focus).
+ * focus). Command dispatch lives in `index.ts`.
  *
  * Scope default is project; `--global` opts into the shared file — for
- * `save` and `clear` only (the write-scoped subcommands). `show` reads
- * both scopes and `restore` applies the merged view, so `--global` is a
- * usage error there.
+ * `save` and `clear` only (the write-scoped subcommands). The bare read
+ * and `restore` see both scopes, so `--global` is a usage error there.
  *
  * @module
  */
@@ -30,7 +30,7 @@ import {
 	readToolsetDefaults,
 	writeToolsetDefaults,
 } from "pi-tool-masking";
-import { parseArgs, invocationError } from "./list.js";
+import type { Flags } from "pi-input/command";
 import { applyEffectiveDefaults } from "./focus.js";
 
 // ---------------------------------------------------------------------------
@@ -43,52 +43,28 @@ interface DefaultsCtx {
 }
 
 /** A defaults command result: message + notify level. */
-interface DefaultsResult {
+export interface DefaultsResult {
 	message: string;
 	level: "info" | "error";
 }
 
 // ---------------------------------------------------------------------------
-// Help + flags
+// Flags
 // ---------------------------------------------------------------------------
-
-const DEFAULTS_HELP = `\
-/tbox defaults [subcommand]
-
-Subcommands:
-  show     list settings-defaults pins, annotated by scope
-           (default: bare /tbox defaults)
-  save     snapshot live on/off state into settings (project: full
-           snapshot; --global: diff vs packaged default)
-  clear    remove the toolsetDefaults block from a scope (scope: project)
-  restore  apply settings defaults to live state now (lifts focus)
-
-Flags:
-  --global   apply save/clear to the shared global settings file instead
-             of the project's .pi/settings.json (save/clear only)
-  --help     this help`;
-
-const KNOWN_DEFAULTS_FLAGS = new Set(["global"]);
 
 /**
  * Resolve the write scope from flags. `--project` is NOT a known flag —
- * project is the default; only `--global` opts into the shared file.
+ * project is the default; only `--global` opts into the shared file. The
+ * router refuses `--global` on the read-scoped rules (bare input and
+ * restore) before any handler runs, so the write-scope resolution here
+ * only ever sees the flags its own rule declares.
  */
-function resolveScope(flags: Set<string>): "global" | "project" {
-	return flags.has("global") ? "global" : "project";
-}
-
-/** Pointed error for --global misuse (accepted on save/clear only). */
-function globalOnlyForWrites(): DefaultsResult {
-	return {
-		message:
-			"Error: --global only applies to 'save' and 'clear'. See: /tbox defaults --help.",
-		level: "error",
-	};
+function resolveScope(flags: Flags): "global" | "project" {
+	return flags.get("global") === true ? "global" : "project";
 }
 
 // ---------------------------------------------------------------------------
-// Subcommand handlers
+// Leaf handlers
 // ---------------------------------------------------------------------------
 
 /**
@@ -124,8 +100,8 @@ function withMalformed(fn: () => DefaultsResult): DefaultsResult {
  * while a toolset is inert would pin a temporary divergence as a permanent
  * misconfiguration.
  */
-function defaultsSave(
-	flags: Set<string>,
+export function defaultsSave(
+	flags: Flags,
 	branch: readonly SessionEntry[],
 ): DefaultsResult {
 	return withMalformed(() => {
@@ -149,16 +125,14 @@ function defaultsSave(
 }
 
 /**
- * show — pins only, annotated by scope.
+ * bare — pins only, annotated by scope.
  *
  * Merged view + per-scope attribution: a global-only pin shows `[global]`;
  * a project pin shadowing a global pin for the same persistKey shows
  * `[project] (overrides global)`. Rows sorted by persistKey. No mode row —
  * there is no mode settings tier.
  */
-function defaultsShow(flags: Set<string>): DefaultsResult {
-	if (flags.has("global")) return globalOnlyForWrites();
-
+export function defaultsRead(): DefaultsResult {
 	const merged = readMergedToolsetDefaults();
 	const keys = Object.keys(merged).sort();
 	if (keys.length === 0) {
@@ -190,7 +164,7 @@ function defaultsShow(flags: Set<string>): DefaultsResult {
  * every other top-level key. Same scope default as save: project unless
  * --global.
  */
-function defaultsClear(flags: Set<string>): DefaultsResult {
+export function defaultsClear(flags: Flags): DefaultsResult {
 	const scope = resolveScope(flags);
 	return withMalformed(() => {
 		const path = clearToolsetDefaults(scope);
@@ -212,59 +186,13 @@ function defaultsClear(flags: Set<string>): DefaultsResult {
  * Same tombstone + exclusion + apply mechanism as `focus off`
  * (applyEffectiveDefaults); callable mid-focus as a settings pull.
  */
-function defaultsRestore(
+export function defaultsRestore(
 	pi: ExtensionAPI,
 	ctx: DefaultsCtx,
-	flags: Set<string>,
 ): DefaultsResult {
-	if (flags.has("global")) return globalOnlyForWrites();
-
 	const count = applyEffectiveDefaults(pi, ctx.sessionManager.getBranch());
 	return {
 		message: `Restored ${count} toolset${count !== 1 ? "s" : ""} to settings defaults.`,
 		level: "info",
 	};
-}
-
-// ---------------------------------------------------------------------------
-// Dispatch
-// ---------------------------------------------------------------------------
-
-/**
- * Dispatch /tbox defaults. Bare `/tbox defaults` shows the pins; the
- * invocation guard's levels are owned by `invocationError` itself.
- */
-export function handleDefaults(
-	pi: ExtensionAPI,
-	ctx: DefaultsCtx,
-	args: string,
-): DefaultsResult {
-	const { flags, rest } = parseArgs(args);
-
-	const invocationErr = invocationError(
-		flags,
-		KNOWN_DEFAULTS_FLAGS,
-		rest,
-		2,
-		"defaults",
-		DEFAULTS_HELP,
-	);
-	if (invocationErr !== null) return invocationErr;
-
-	const sub = rest[1] ?? "show";
-	switch (sub) {
-		case "save":
-			return defaultsSave(flags, ctx.sessionManager.getBranch());
-		case "show":
-			return defaultsShow(flags);
-		case "clear":
-			return defaultsClear(flags);
-		case "restore":
-			return defaultsRestore(pi, ctx, flags);
-		default:
-			return {
-				message: `Error: unknown defaults subcommand "${sub}". See: /tbox defaults --help.`,
-				level: "error",
-			};
-	}
 }

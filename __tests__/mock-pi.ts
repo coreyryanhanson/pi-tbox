@@ -163,6 +163,11 @@ export interface CommandRecord {
 	name: string;
 	description: string;
 	handler: (args: string, ctx: ExtensionCommandContext) => Promise<void>;
+	/** pi's per-keystroke argument-completion callback, when the command
+	 * declared one; shaped like pi-tui's AutocompleteItem. */
+	getArgumentCompletions?: (
+		prefix: string,
+	) => Promise<{ value: string; label: string }[] | null>;
 }
 
 export interface StatusRecord {
@@ -293,12 +298,18 @@ export class MockPI implements Partial<ExtensionAPI> {
 		opts: {
 			description: string;
 			handler: (args: string, ctx: any) => Promise<void>;
+			getArgumentCompletions?: (
+				prefix: string,
+			) => Promise<{ value: string; label: string }[] | null>;
 		},
 	): void {
 		this._commands.set(name, {
 			name,
 			description: opts.description,
 			handler: opts.handler,
+			...(opts.getArgumentCompletions !== undefined
+				? { getArgumentCompletions: opts.getArgumentCompletions }
+				: {}),
 		});
 	}
 
@@ -311,6 +322,22 @@ export class MockPI implements Partial<ExtensionAPI> {
 		if (!cmd) throw new Error("No 'tbox' command registered");
 		const ctx = this.createCommandContext();
 		await cmd.handler(args, ctx);
+	}
+
+	/**
+	 * Run the registered tbox completions callback for a prefix — the same
+	 * entry point pi's /command machinery calls per keystroke. Null (popup
+	 * absent) becomes an empty array for easy assertions.
+	 */
+	async completions(
+		prefix: string,
+	): Promise<{ value: string; label: string }[]> {
+		const cmd = this._commands.get("tbox");
+		if (!cmd) throw new Error("No 'tbox' command registered");
+		if (!cmd.getArgumentCompletions) {
+			throw new Error("No completions wired for 'tbox'");
+		}
+		return (await cmd.getArgumentCompletions(prefix)) ?? [];
 	}
 
 	/**

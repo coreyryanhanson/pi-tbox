@@ -1,8 +1,9 @@
 /**
- * /tbox list, status, and bare help formatters.
+ * /tbox list and status formatters.
  *
  * Provides the grouped view (each tool under its owning toolset), flat view
- * (all tools with sdk read-only rows), status aggregator, and bare help output.
+ * (all tools with sdk read-only rows), and the status aggregator. Invocation
+ * guarding is the router's; `formatList` receives resolved list options.
  *
  * @module
  */
@@ -494,123 +495,18 @@ export function formatFlatList(
 	return renderTable("All tools:", cols, tableRows);
 }
 
-// ---------------------------------------------------------------------------
-// Help
-// ---------------------------------------------------------------------------
-
-export const LIST_HELP = `\
-/tbox list [--flat] [--active|--inactive]
-
-Views (mutually exclusive):
-  (default)   grouped by toolset
-  --flat      one row per tool
-
-Filters (mutually exclusive):
-  --active    show only active tools
-  --inactive  show only inactive tools`;
-
-export const KNOWN_LIST_FLAGS = new Set(["flat", "active", "inactive"]);
-
-export interface InvocationResult {
-	message: string;
-	level: "info" | "error";
-}
-
 /**
- * Shared invocation guard: one rule for every /tbox subcommand. `--help`
- * returns the command's help text at info, unknown flags are rejected, and
- * positional words beyond the subcommand's fixed grammar are rejected at
- * error. Returns null when the invocation is well-formed. `known` never
- * needs to list "help" — the help check runs before unknown-flag rejection.
- * `rest` must include the command word at rest[0]; `maxWords` counts it
- * (e.g. `/tbox all on` → maxWords 2).
+ * Format output for `/tbox list`. The router owns invocation guarding —
+ * unknown flags, the `--active`/`--inactive` exclusivity, trailing words —
+ * so this receives only resolved options and always succeeds.
  */
-export function invocationError(
-	flags: ReadonlySet<string>,
-	known: ReadonlySet<string>,
-	rest: readonly string[],
-	maxWords: number,
-	cmd: string,
-	help: string,
-): InvocationResult | null {
-	if (flags.has("help")) return { message: help, level: "info" };
-	const unknown = [...flags].filter((f) => !known.has(f));
-	if (unknown.length > 0) {
-		return {
-			message: `Error: unknown flag${unknown.length > 1 ? "s" : ""} ${unknown
-				.map((f) => `--${f}`)
-				.join(", ")}. See: /tbox ${cmd} --help.`,
-			level: "error",
-		};
-	}
-	if (rest.length > maxWords) {
-		return {
-			message: `Error: unexpected argument "${rest
-				.slice(maxWords)
-				.join(" ")}". See: /tbox ${cmd} --help.`,
-			level: "error",
-		};
-	}
-	return null;
-}
-
-// ---------------------------------------------------------------------------
-// Dispatch
-// ---------------------------------------------------------------------------
-
-interface ParsedArgs {
-	command: string | undefined;
-	flags: Set<string>;
-	rest: string[];
-}
-
-/**
- * Parse a command argument string into its components.
- */
-export function parseArgs(input: string): ParsedArgs {
-	const parts = input.trim().split(/\s+/).filter(Boolean);
-	const flags = new Set<string>();
-	const rest: string[] = [];
-
-	for (const part of parts) {
-		if (part.startsWith("--")) {
-			flags.add(part.slice(2));
-		} else {
-			rest.push(part);
-		}
-	}
-
-	return {
-		command: rest[0],
-		flags,
-		rest,
-	};
-}
-
-/**
- * Format output for `/tbox list [args]`. Assumes a validated invocation —
- * the dispatch seam runs the shared invocation guard before calling.
- */
-export function formatList(pi: ExtensionAPI, args: string): InvocationResult {
-	const { flags } = parseArgs(args);
-
-	// Error if both --active and --inactive
-	if (flags.has("active") && flags.has("inactive")) {
-		return {
-			message:
-				"Error: --active and --inactive cannot be used together. See: /tbox list --help.",
-			level: "error",
-		};
-	}
-
-	const options: ListOptions = {
-		active: flags.has("active"),
-		inactive: flags.has("inactive"),
-	};
-	if (flags.has("flat")) {
-		return { message: formatFlatList(pi, options), level: "info" };
-	}
-	return { message: formatGroupedList(pi, options), level: "info" };
+export function formatList(
+	pi: ExtensionAPI,
+	options: ListOptions & { flat?: boolean } = {},
+): string {
+	return options.flat
+		? formatFlatList(pi, options)
+		: formatGroupedList(pi, options);
 }
 
 // ---------------------------------------------------------------------------
@@ -720,21 +616,4 @@ export function formatStatus(
 	const lines = [table, "", groupLine, focusLine, charLine];
 	if (isCodemodeActive(pi)) lines.push(codemodeNote());
 	return lines.join("\n").trimEnd();
-}
-
-// ---------------------------------------------------------------------------
-// Bare help
-// ---------------------------------------------------------------------------
-
-/**
- * Format the bare `/tbox` output: subcommands overview.
- */
-export function formatBareHelp(): string {
-	return (
-		"Subcommands: list, status, all, focus, solo, group, chars, defaults, sync\n" +
-		"  /tbox solo <group>|+<toolset> \u2014 everything off, one unit on (focus without the lock)\n" +
-		"  /tbox list [--flat] [--active|--inactive] \u2014 run /tbox list --help for views and filters\n" +
-		"  /tbox defaults [save|show|clear|restore] \u2014 run /tbox defaults --help for details\n" +
-		"  /tbox sync \u2014 align the live tool set with declared toolset state (repair drift)"
-	);
 }

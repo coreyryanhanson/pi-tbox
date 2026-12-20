@@ -22,7 +22,8 @@ import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 import { readToolsetDefaults } from "pi-tool-masking";
 import { actuateToolset, describeToolset, toggleAll } from "../src/groups.js";
 import { formatStatus } from "../src/list.js";
-import { handleDefaults } from "../src/defaults.js";
+import { defaultsSave } from "../src/defaults.js";
+import type { Flags } from "pi-input/command";
 import { setFocusUnit } from "../src/status-slot.js";
 
 const BUILTIN_SOURCE = {
@@ -93,8 +94,9 @@ describe("intent vs observation (inert toolset)", () => {
 	it("actuateToolset honors off on an intent-on inert toolset", () => {
 		setupInertToolset(mock, true);
 
-		// Observation says off; the old observation-gated guard answered
-		// "already disabled" and dropped the toggle entirely.
+		// Observation says off, but declared intent is on; the unconditional
+		// call still records the off toggle instead of treating the empty
+		// observation as already disabled.
 		const output = actuateToolset(pi, ID, false, readerOf(mock));
 		expect(output).toContain("Disabled");
 		expect(lastEntryData(mock, KEY)).toEqual({ enabled: false });
@@ -114,9 +116,8 @@ describe("intent vs observation (inert toolset)", () => {
 
 	it("actuateToolset repair arm: enable after an external clobber renders a delta, not a refusal", () => {
 		// A live (direct-exposure) toolset: intent on, member clobbered off by
-		// another extension's setActiveTools. The kept pre-gate would refuse
-		// with "already enabled" and leave the member undeclared with no
-		// self-heal; the unconditional call repairs the loadout instead.
+		// another extension's setActiveTools. The unconditional call repairs
+		// the loadout instead of refusing with "already enabled".
 		mock.registerTool({
 			name: "mcp__live__t1",
 			description: "live tool",
@@ -205,7 +206,10 @@ describe("defaults save captures intent, not observation", () => {
 	it("pins intent-on for an inert toolset whose isEnabled() is false", () => {
 		setupInertToolset(mock, true);
 
-		handleDefaults(pi, mock.createCommandContext(), "defaults save");
+		defaultsSave(
+			new Map() as Flags,
+			mock.createCommandContext().sessionManager.getBranch(),
+		);
 
 		const pins = readToolsetDefaults("project");
 		expect(pins[KEY]).toEqual({ enabled: true });
@@ -215,7 +219,10 @@ describe("defaults save captures intent, not observation", () => {
 		setupInertToolset(mock, true);
 		actuateToolset(pi, ID, false, readerOf(mock));
 
-		handleDefaults(pi, mock.createCommandContext(), "defaults save");
+		defaultsSave(
+			new Map() as Flags,
+			mock.createCommandContext().sessionManager.getBranch(),
+		);
 
 		const pins = readToolsetDefaults("project");
 		expect(pins[KEY]).toEqual({ enabled: false });

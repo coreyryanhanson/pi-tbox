@@ -27,7 +27,7 @@ prettier, markdownlint) — a commit may rewrite your staging area. `npm install
 runs `prepare: husky` to install it.
 
 `npm publish` runs `prepublishOnly` = `scripts/check-dep.mjs` + `npm test` +
-`tsc --noEmit`. The guard aborts unless `dependencies["pi-tool-masking"]` is a
+`tsc --noEmit`. The guard aborts unless every entry in `dependencies` is a
 semver range; the `file:../pi-tool-masking` dev spec must not be committed
 (restore a range + lockfile before release).
 
@@ -70,11 +70,14 @@ to `undefined` explicitly. Respect this — typecheck will fail otherwise.
   portable across machines; the MCP re-scan), `groups`
   (actuate/describe/edit/list + focus guard), `group-editor` (TUI picker),
   `focus` (allowlist-mode entry/exit), `defaults` (settings-tier pin
-  save/show/clear/restore), `list` (parse + format output), `status-slot` (bar
-  slot render/wire), `chars` (context char-counting), `mcp` (MCP tool detection
-  predicates), `requires-graph` (dependency closure), `reserved` (reserved-word
-  guard), `sync` (the `/tbox sync` projector — per-spec `forceToolsetEnabled`,
-  not a toggle flow).
+  read/save/clear/restore), `list` (format output), `status-slot` (bar slot
+  render/wire), `chars` (context char-counting), `mcp` (MCP tool detection
+  predicates), `requires-graph` (dependency closure), `spec` (the declarative
+  `/tbox` grammar — routes, flags, help summaries, and reserved words; leaf
+  module consumed by dispatch, settings-reader, and tests), `sync` (the
+  `/tbox sync` projector — per-spec `forceToolsetEnabled`, not a toggle flow).
+  Command parsing, routing, help rendering, and completions are owned by the
+  `pi-input` dependency.
 - **`config/settings-reader.ts`** — **the group store**, despite the name.
   Reads/writes `${PI_CODING_AGENT_DIR ?? ~/.pi/agent}/pi-tbox/groups.json`
   (group name → `{ toolsets: string[] }`, no wrapper key — see the file's header
@@ -109,8 +112,8 @@ its own pid var; only the foreign-pid check is correct):
 
 - **Command dispatch** — first line of the `/tbox` handler in `index.ts`,
   message-producing: a deferring child gets a notify refusal and no command
-  surface. Also the only protection for the settings-writer flows
-  (`defaults save`/`clear`/`restore`), which masking's defer rule leaves live
+  surface. Also the only protection for the settings-tier flows (`defaults`,
+  `defaults save`/`clear`/`restore`), which masking's defer rule leaves live
   (the settings tier is outside it).
 - **`captureAndRender`** — first line of the `session_start`/`session_tree`
   handler in `index.ts`, silent early-return: no registration, no actuation, no
@@ -118,8 +121,11 @@ its own pid var; only the foreign-pid check is correct):
   post-start connect poll.
 
 **No per-flow or function-level defer gates exist, on purpose.** Every
-governance-writing flow is reachable only through these two gates. A new tbox
-entry point must sit beneath one of them rather than grow its own predicate.
+governance-writing flow is reachable only through these two gates. A new
+governance-writing entry point must sit beneath one of them rather than grow its
+own predicate. The read-only argument-completions callback is intentionally
+ungated: it only reads registry and group names, never registers, actuates,
+syncs, or persists.
 
 ## Actuation: unconditional calls, one seam, one reader
 
@@ -197,12 +203,11 @@ entry point must sit beneath one of them rather than grow its own predicate.
 
 ## Conventions worth keeping
 
-- `+` prefix = toolset, bare name = group — load-bearing in `index.ts`'s command
-  dispatch and `reserved.ts`. Don't blur it.
-- Reserved words (`status`, `focus`, `solo`, `all`, `list`, `group`, `on`,
-  `off`, `edit`, `remove`, `chars`, `defaults`, `release`, `restore`, `sync`)
-  are rejected as group names in `reserved.ts`; keep the list in sync if
-  subcommands change.
+- `+` prefix = toolset, bare name = group — load-bearing in the `/tbox` grammar
+  (`src/spec.ts`) and dispatch. Don't blur it.
+- Reserved words are derived from the grammar in `src/spec.ts` via
+  `reservedLiterals(tboxSpec)`; `config/settings-reader.ts` rejects them as
+  group names. Don't maintain a separate list.
 - While focus is active, actuation commands (`all on|off`, `<group> on|off`,
   `+<toolset> on|off`, `solo <unit>`) must be refused via `checkFocusGuard` in
   `src/groups.ts` — don't bypass it. Exempt by one shared principle: a command

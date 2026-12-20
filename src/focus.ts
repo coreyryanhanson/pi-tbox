@@ -31,7 +31,7 @@ import {
 	type BranchReader,
 } from "pi-tool-masking";
 import { forwardClosure } from "./requires-graph.js";
-import { resolveGroup, checkFocusGuard } from "./groups.js";
+import { resolveGroup, checkFocusGuard, quoteGroupName } from "./groups.js";
 import {
 	setFocusUnit,
 	getFocusUnit,
@@ -99,7 +99,7 @@ function resolveFocusUnit(input: string): ResolvedUnit {
 		if (ids.length === 0) {
 			return {
 				ok: false,
-				error: `Group "${input}" has no toolsets. Add toolsets via /tbox group ${input} edit, then focus.`,
+				error: `Group "${input}" has no toolsets. Add toolsets via /tbox group ${quoteGroupName(input)} edit, then focus.`,
 			};
 		}
 		// Forward closure only — see the toolset branch above for why

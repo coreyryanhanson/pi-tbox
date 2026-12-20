@@ -53,9 +53,9 @@ one before it:
    settings tier, so a baseline survives `/reload`, resume, _and_ later global
    changes. `save` writes a full per-project snapshot (a stable repo baseline)
    or, with `--global`, a sparse diff against each toolset's packaged default (a
-   shared tweak layer). `show` lists pins from both scopes with attribution,
-   `clear` removes a scope's block, and `restore` applies the merged settings to
-   live state now (lifting focus).
+   shared tweak layer). Bare `/tbox defaults` lists pins from both scopes with
+   attribution, `clear` removes a scope's block, and `restore` applies the
+   merged settings to live state now (lifting focus).
 6. **Glance at the cost.** A status-bar slot shows masking and focus state at a
    glance; `/tbox status` reports a serialized character count split into a
    `core` floor (pi-core builtins, host `sdk` tools, and non-declarable tools —
@@ -100,10 +100,9 @@ state; it clears as soon as the two match again.
 All commands live under the `/tbox` shortcut. Two addressability rules keep the
 surface unambiguous: a **`+` prefix means a toolset**, a **bare name means a
 group**, so `+find` is always the toolset and `find` is always the group even if
-they share a name. Reserved words (`status`, `focus`, `solo`, `all`, `list`,
-`group`, `on`, `off`, `edit`, `remove`, `chars`, `defaults`, `release`,
-`restore`, `sync`) are rejected at group creation, so bare
-`/tbox <group> on|off` always works.
+they share a name. Words reserved by the `/tbox` grammar (every command word and
+verb below) are rejected at group creation, so bare `/tbox <group> on|off`
+always works.
 
 | Command                                      | Effect                                                                                  |
 | -------------------------------------------- | --------------------------------------------------------------------------------------- |
@@ -121,7 +120,7 @@ they share a name. Reserved words (`status`, `focus`, `solo`, `all`, `list`,
 | `/tbox focus off`                            | exit focus → restore effective defaults                                                 |
 | `/tbox focus release`                        | exit focus → keep the live selection (may refuse, leaving state untouched)              |
 | `/tbox solo <group>` / `solo +<toolset>`     | everything off, one unit on (focus without the lock)                                    |
-| `/tbox defaults [show]`                      | list settings-tier pins, annotated by scope                                             |
+| `/tbox defaults`                             | list settings-tier pins, annotated by scope                                             |
 | `/tbox defaults save [--global]`             | snapshot live state into settings (project: full; `--global`: diff vs packaged default) |
 | `/tbox defaults clear [--global]`            | remove a scope's `toolsetDefaults` block                                                |
 | `/tbox defaults restore`                     | apply settings defaults to live state now (lifts focus)                                 |
@@ -145,7 +144,7 @@ list to only the enabled or disabled tools.
 ### `/tbox defaults` — settings-tier pins
 
 ```sh
-/tbox defaults [show]           list pins from both scopes (default)
+/tbox defaults                   list pins from both scopes (default)
 /tbox defaults save [--global]  snapshot live on/off into settings
 /tbox defaults clear [--global] remove a scope's toolsetDefaults block
 /tbox defaults restore          apply settings defaults to live state now
@@ -156,14 +155,14 @@ registered toolset to its live on/off, so a later `restore` reproduces the save
 exactly even if global settings later change. With `--global`, it writes a
 _sparse diff_ against each toolset's packaged default
 (`spec.defaultEnabled ?? true`), so the shared file records only your tweaks vs
-upstream — project-context state never leaks into the shared file. `show` reads
-both scopes and annotates each row `[global]` or `[project]` (with
-`(overrides global)` where project shadows a global pin for the same key).
-`restore` applies the merged settings to live state and lifts focus, using the
-same tombstone-and-apply path as `focus off`. `--global` is a write-scope flag
-(save/clear only); `show` and `restore` already read/apply both scopes, so
-`--global` is a usage error there. `save` works during focus — the allowlist
-selection is captured either way.
+upstream — project-context state never leaks into the shared file. Bare
+`/tbox defaults` reads both scopes and annotates each row `[global]` or
+`[project]` (with `(overrides global)` where project shadows a global pin for
+the same key). `restore` applies the merged settings to live state and lifts
+focus, using the same tombstone-and-apply path as `focus off`. `--global` is a
+write-scope flag (save/clear only); the bare read and `restore` already see both
+scopes, so `--global` is a usage error there. `save` works during focus — the
+allowlist selection is captured either way.
 
 ### `/tbox chars` — budget view
 
@@ -320,8 +319,8 @@ other.
 settings files via `pi-tool-masking`: project scope pins land in the repo's
 `.pi/settings.json`, `--global` scope pins land in the shared global settings
 file. Both store a `toolsetDefaults` block of
-`{ <persistKey>: { enabled: bool } }` entries. `show` reads the merged view
-across both scopes; `restore` applies it to live state.
+`{ <persistKey>: { enabled: bool } }` entries. Bare `/tbox defaults` reads the
+merged view across both scopes; `restore` applies it to live state.
 
 ## Subagent integration
 

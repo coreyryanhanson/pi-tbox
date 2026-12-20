@@ -1,55 +1,122 @@
 import { describe, it, expect, beforeEach } from "vitest";
 import { MockPI } from "./mock-pi.js";
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
-import { invocationError } from "../src/list.js";
+import { route } from "pi-input/command";
+import { tboxSpec } from "../src/spec.js";
 
-// Pins the shared invocation guard (src/list.ts) directly and at
-// dispatch: --help serves usage, unknown flags and beyond-grammar words
-// are rejected.
+// The spec-shape table pins tbox's declared vocabulary: every leaf path's
+// routed args shape, bare help routes, one refusal outcome per family, and
+// every declared flag/set. Router refusal prose and help rendering are
+// pi-input's suite's to pin; the dispatch block below only proves the
+// factory's handler is wired through the router for each outcome level.
 
-describe("invocationError (shared guard)", () => {
-	it("returns the help text at info for --help", () => {
-		const err = invocationError(
-			new Set(["help"]),
-			new Set(),
-			["all"],
-			2,
-			"all",
-			"HELP",
-		);
-		expect(err).toEqual({ message: "HELP", level: "info" });
+describe("spec shape (routed via the spec)", () => {
+	// One row per leaf path: the routed args shape the handler receives.
+	const runs: [string, { path: string; args: string[] }][] = [
+		["list", { path: "list", args: [] }],
+		["status", { path: "status", args: [] }],
+		["chars", { path: "chars", args: [] }],
+		["sync", { path: "sync", args: [] }],
+		["solo mygroup", { path: "solo", args: ["mygroup"] }],
+		["solo +portal.web", { path: "solo", args: ["+portal.web"] }],
+		["focus off", { path: "focus/off", args: [] }],
+		["focus release", { path: "focus/release", args: [] }],
+		["focus mygroup", { path: "focus/unit", args: ["mygroup"] }],
+		["focus +portal.web", { path: "focus/unit", args: ["+portal.web"] }],
+		["defaults", { path: "defaults/bare", args: [] }],
+		["defaults save", { path: "defaults/save", args: [] }],
+		["defaults clear", { path: "defaults/clear", args: [] }],
+		["defaults restore", { path: "defaults/restore", args: [] }],
+		["group list", { path: "group/list", args: [] }],
+		["group mygrp", { path: "group/subject", args: ["mygrp"] }],
+		["group mygrp edit", { path: "group/subject", args: ["mygrp", "edit"] }],
+		[
+			"group mygrp remove",
+			{ path: "group/subject", args: ["mygrp", "remove"] },
+		],
+		[
+			'group "my group" edit',
+			{ path: "group/subject", args: ["my group", "edit"] },
+		],
+		['"my group" on', { path: "actuate", args: ["my group", "on"] }],
+		['solo "my group"', { path: "solo", args: ["my group"] }],
+		['focus "my group"', { path: "focus/unit", args: ["my group"] }],
+		["all on", { path: "actuate", args: ["all", "on"] }],
+		["mygroup off", { path: "actuate", args: ["mygroup", "off"] }],
+		["+portal.web", { path: "actuate", args: ["+portal.web"] }],
+		["+portal.web on", { path: "actuate", args: ["+portal.web", "on"] }],
+	];
+	for (const [cmd, expected] of runs) {
+		it(`/tbox ${cmd} routes to ${expected.path}`, () => {
+			const r = route(tboxSpec, cmd);
+			expect(r.kind).toBe("run");
+			if (r.kind !== "run") return;
+			expect(r.path).toBe(expected.path);
+			expect(r.args).toEqual(expected.args);
+		});
+	}
+
+	// Bare inputs that render help, not runs.
+	const helpRoutes: [string, string][] = [
+		["", ""],
+		["solo", "solo"],
+		["focus", "focus"],
+		["group", "group"],
+	];
+	for (const [cmd, path] of helpRoutes) {
+		it(`/tbox ${cmd || "(bare)"} renders help at ${path || "the root"}`, () => {
+			const r = route(tboxSpec, cmd);
+			expect(r).toMatchObject({ kind: "help", path });
+		});
+	}
+
+	// One refusal outcome per tbox spec shape.
+	const refusals: [string, string][] = [
+		["--bogus", "unknown-flag"],
+		["+", "incomplete-glyph"],
+		["restore", "reserved"],
+		["solo on", "reserved"],
+		["group status edit", "reserved"],
+		["all onn", "enum"],
+		["group mygrp junksub", "enum"],
+		["defaults frobnicate", "unknown-input"],
+		["defaults --global", "unknown-flag"],
+		["all on extra", "arity"],
+		["group list junk", "arity"],
+	];
+	for (const [cmd, reason] of refusals) {
+		it(`/tbox ${cmd} refuses (${reason})`, () => {
+			const r = route(tboxSpec, cmd);
+			expect(r).toMatchObject({ kind: "error", reason });
+		});
+	}
+
+	// One row per declared flag/set.
+	it("list resolves --flat and the --active|--inactive set", () => {
+		const r = route(tboxSpec, "list --flat --inactive");
+		expect(r).toMatchObject({ kind: "run", path: "list" });
+		if (r.kind !== "run") return;
+		expect(r.flags.get("flat")).toBe(true);
+		expect(r.flags.get("inactive")).toBe(true);
+		expect(r.flags.get("active")).toBeUndefined();
 	});
 
-	it("rejects unknown flags at error", () => {
-		const err = invocationError(
-			new Set(["bogus"]),
-			new Set(),
-			["all"],
-			2,
-			"all",
-			"HELP",
-		);
-		expect(err!.level).toBe("error");
-		expect(err!.message).toContain("unknown flag --bogus");
+	it("list refuses --active together with --inactive", () => {
+		const r = route(tboxSpec, "list --active --inactive");
+		expect(r).toMatchObject({
+			kind: "error",
+			reason: "exclusive",
+			names: ["active", "inactive"],
+		});
 	});
 
-	it("rejects trailing words beyond the grammar at error", () => {
-		const err = invocationError(
-			new Set(),
-			new Set(),
-			["all", "on", "extra"],
-			2,
-			"all",
-			"HELP",
-		);
-		expect(err!.level).toBe("error");
-		expect(err!.message).toContain('unexpected argument "extra"');
-	});
-
-	it("accepts a well-formed invocation", () => {
-		expect(
-			invocationError(new Set(), new Set(), ["all", "on"], 2, "all", "HELP"),
-		).toBeNull();
+	it("--global is declared on defaults save and clear only", () => {
+		for (const cmd of ["defaults save --global", "defaults clear --global"]) {
+			const r = route(tboxSpec, cmd);
+			expect(r).toMatchObject({ kind: "run" });
+			if (r.kind !== "run") return;
+			expect(r.flags.get("global")).toBe(true);
+		}
 	});
 });
 
@@ -68,89 +135,26 @@ describe("/tbox CLI consistency via dispatch", () => {
 		mock.clearUiRecords();
 	});
 
-	const dispatch = (cmd: string) => mock.dispatchCommand(cmd);
-	const last = () => mock.getLastNotify();
-
-	describe("--help serves usage on every surface", () => {
-		const cases: [string, string][] = [
-			["all --help", "Usage: /tbox all on"],
-			["solo --help", "Usage: /tbox solo"],
-			["focus --help", "Usage: /tbox focus"],
-			["group list --help", "Usage: /tbox group"],
-			["group --help", "Usage: /tbox group"],
-			["chars --help", "Usage: /tbox chars"],
-			["+anything --help", "Usage: /tbox +<toolset>"],
-			["mygroup --help", "Usage: /tbox <group> on"],
-			["list --help", "/tbox list [--flat] [--active|--inactive]"],
-		];
-		for (const [cmd, expected] of cases) {
-			it(`/tbox ${cmd}`, async () => {
-				await dispatch(cmd);
-				expect(last()!.message).toContain(expected);
-			});
-		}
+	it("--help serves info through the handler", async () => {
+		await mock.dispatchCommand("all --help");
+		const notify = mock.getLastNotify();
+		expect(notify).toBeDefined();
+		expect(notify!.level).toBe("info");
+		expect(notify!.message.length).toBeGreaterThan(0);
 	});
 
-	describe("unknown flags are rejected everywhere", () => {
-		const cases = [
-			"all --bogus on",
-			"solo +x --bogus",
-			"focus off --bogus",
-			"group list --bogus",
-			"+x --bogus",
-			"mygroup on --bogus",
-			"list --bogus",
-		];
-		for (const cmd of cases) {
-			it(`/tbox ${cmd}`, async () => {
-				await dispatch(cmd);
-				expect(last()!.message).toContain("unknown flag --bogus");
-			});
-		}
-
-		it("pluralizes multiple unknown flags", async () => {
-			await dispatch("list --foo --bar");
-			expect(last()!.message).toContain("unknown flags --foo, --bar");
-		});
+	it("rejects unknown flags at error", async () => {
+		await mock.dispatchCommand("list --bogus");
+		expect(mock.getLastNotify()!.level).toBe("error");
 	});
 
-	describe("trailing words beyond the grammar are rejected everywhere", () => {
-		const cases: [string, string][] = [
-			["all on extra", "extra"],
-			["solo +x extra", "extra"],
-			["focus off extra", "extra"],
-			["+x on extra", "extra"],
-			["mygroup off extra", "extra"],
-			["group mygrp edit extra", "extra"],
-			// list/status/sync rejections are pinned in sync.test.ts, where
-			// the drift-seam skip is asserted alongside them.
-			["chars foo", "foo"],
-		];
-		for (const [cmd, word] of cases) {
-			it(`/tbox ${cmd}`, async () => {
-				await dispatch(cmd);
-				expect(last()!.message).toContain(`unexpected argument "${word}"`);
-			});
-		}
+	it("rejects trailing words at error", async () => {
+		await mock.dispatchCommand("all on extra");
+		expect(mock.getLastNotify()!.level).toBe("error");
 	});
 
-	describe("invalid operands are rejections at error", () => {
-		const rejections: [string, string][] = [
-			["all onn", "Usage: /tbox all"],
-			["+x foo", "Usage: /tbox +<toolset>"],
-			["mygroup foo", "Usage: /tbox <group> on"],
-			["group mygrp junksub", "Usage: /tbox group"],
-			["group list junk", "reserved word"],
-		];
-		for (const [cmd, usage] of rejections) {
-			it(`/tbox ${cmd}`, async () => {
-				await dispatch(cmd);
-				expect(last()!.level).toBe("error");
-				expect(last()!.message).toContain(usage);
-			});
-		}
+	it("rejects invalid operands at error", async () => {
+		await mock.dispatchCommand("all onn");
+		expect(mock.getLastNotify()!.level).toBe("error");
 	});
-
-	// defaults guards inside handleDefaults, not at dispatch — its
-	// invocation cases are pinned in defaults.test.ts.
 });
