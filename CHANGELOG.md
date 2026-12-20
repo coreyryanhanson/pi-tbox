@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [1.1.0] - 2026-12-20
+
 ### New Features
 
 - **Tab completion across `/tbox`** — typing the command now completes its
